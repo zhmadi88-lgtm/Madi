@@ -140,6 +140,27 @@ input[aria-invalid="true"] { border-color: var(--warn); }
 details summary { cursor: pointer; color: var(--accent); font-weight: 500; }
 
 footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68ch; }
+/* Отчёт для печати / PDF */
+#report { display: none; }
+@media print {
+  @page { size: A4; margin: 14mm 12mm; }
+  body.printing > *:not(#report) { display: none !important; }
+  body.printing { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.printing #report { display: block; color: #000; font: 10.5pt/1.35 Roboto, Arial, sans-serif; }
+  #report h1 { font-size: 16pt; margin: 0 0 2mm; }
+  #report .sub { color: #444; margin: 0 0 5mm; }
+  #report h2 { font-size: 12.5pt; margin: 6mm 0 2mm; break-after: avoid; }
+  #report .sum { margin: 0 0 2mm; color: #222; }
+  #report table { width: 100%; border-collapse: collapse; }
+  #report th, #report td { border: 0.6pt solid #888; padding: 1.5mm 2mm; text-align: left; vertical-align: top; }
+  #report th { background: #e8e8e8; font-weight: 600; }
+  #report td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #report tr { break-inside: avoid; }
+  #report tr.warn td { background: #fff3cd; }
+  #report tr.bad td { background: #f8d7da; }
+  #report .sign { margin-top: 12mm; display: flex; gap: 20mm; }
+  #report .sign span { flex: 1; border-top: 0.6pt solid #000; padding-top: 1mm; font-size: 9pt; color: #444; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -231,6 +252,11 @@ footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68
       </div>
       <div class="field"><label for="lg-note">Примечание</label><input id="lg-note" type="text" style="font-family:var(--font-body)" placeholder="Например: подшипник шумит"></div>
       <div class="btns"><button type="button" class="btn" id="lg-save">Записать замер</button></div>
+      <h2>Выгрузка в PDF</h2>
+      <div class="btns">
+        <button type="button" class="btn ghost" id="lg-pdf-one">PDF: выбранное оборудование</button>
+        <button type="button" class="btn ghost" id="lg-pdf-all">PDF: всё оборудование</button>
+      </div>
       <p class="lead" id="lg-msg">Записи хранятся только в этом телефоне.</p>
     </div>
     <div class="meter" aria-live="polite" id="lg-out"></div>
@@ -581,6 +607,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68
 
   <footer>Расчёты справочные. Окончательный выбор кабеля и защиты выполняйте по ПУЭ: сечение проверяется ещё и по допустимому длительному току, условиям прокладки и отключению КЗ.</footer>
 </div>
+<div id="report" aria-hidden="true"></div>
 
 <script>
 (function () {
@@ -1298,6 +1325,49 @@ footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68
   });
   $('lg-clear').addEventListener('click', () => { log = { demo: false, eq: [], m: [] }; curEq = ''; logSave(); logFillEq(); logRender(); $('lg-new').open = true; });
   $('lg-d').value = today();
+
+  // Отчёт: таблица замеров для печати / сохранения в PDF
+  function reportHtml(eqs) {
+    const now = new Date();
+    const stamp = String(now.getDate()).padStart(2, '0') + '.' + String(now.getMonth() + 1).padStart(2, '0') + '.' + now.getFullYear();
+    const dFull = (s) => s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(0, 4);
+    let h = '<h1>Журнал замеров</h1><p class="sub">Энергетик PRO · сформирован ' + stamp + '</p>';
+    eqs.forEach((eq) => {
+      const ms = log.m.filter((m) => m.eq === eq.id).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+      h += '<h2>' + esc(eq.n) + '</h2>';
+      if (!ms.length) { h += '<p class="sum">Замеров нет.</p>'; return; }
+      const is = ms.map((m) => m.i), ts = ms.map((m) => m.t).filter(isFinite);
+      h += '<p class="sum">Номинальный ток ' + fmt(eq.inom, 0) + ' А · замеров ' + ms.length + ' · период ' + dFull(ms[0].d) + ' – ' + dFull(ms[ms.length - 1].d) +
+        ' · ток мин. ' + fmt(Math.min(...is), 1) + ' / макс. ' + fmt(Math.max(...is), 1) + ' А' + (ts.length ? ' · темп. макс. ' + fmt(Math.max(...ts), 0) + ' °C' : '') + '</p>';
+      h += '<table><thead><tr><th style="width:9%">№</th><th style="width:16%">Дата</th><th style="width:13%">Ток, А</th><th style="width:11%">% Iн</th><th style="width:15%">Темп., °C</th><th>Примечание</th></tr></thead><tbody>';
+      ms.forEach((m, k) => {
+        const pct = m.i / eq.inom * 100;
+        h += '<tr class="' + (pct > 100 ? 'bad' : pct > 90 ? 'warn' : '') + '"><td class="n">' + (k + 1) + '</td><td>' + dFull(m.d) + '</td><td class="n">' + fmt(m.i, 1) + '</td><td class="n">' + fmt(pct, 0) +
+          '</td><td class="n">' + (isFinite(m.t) ? fmt(m.t, 0) : '—') + '</td><td>' + esc(m.note || '') + '</td></tr>';
+      });
+      h += '</tbody></table>';
+    });
+    h += '<div class="sign"><span>Замеры выполнил (ФИО, подпись)</span><span>Проверил (ФИО, подпись)</span></div>';
+    return h;
+  }
+  function exportPdf(all) {
+    const eqs = all ? log.eq : log.eq.filter((e) => e.id === curEq);
+    if (!eqs.length) { $('lg-msg').textContent = 'Нет оборудования для выгрузки.'; return; }
+    $('report').innerHTML = reportHtml(eqs);
+    document.body.classList.add('printing');
+    const title = 'Журнал замеров ' + today();
+    if (window.Android && window.Android.print) {
+      window.Android.print(title);
+      setTimeout(() => document.body.classList.remove('printing'), 60000);
+    } else {
+      const old = document.title; document.title = title;
+      window.print();
+      document.title = old; document.body.classList.remove('printing');
+    }
+    $('lg-msg').textContent = 'В окне печати выберите «Сохранить как PDF».';
+  }
+  $('lg-pdf-one').addEventListener('click', () => exportPdf(false));
+  $('lg-pdf-all').addEventListener('click', () => exportPdf(true));
 
   // ---------- Вкладки ----------
   const TABS = ['loads', 'log', 'convert', 'power', 'ohm', 'cable', 'breaker', 'rcd', 'sc', 'comp', 'cost'];
