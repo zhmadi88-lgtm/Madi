@@ -1,0 +1,13 @@
+# Сборка и кэши
+build/
+build-manual/
+app/build/
+.gradle/
+*.apk
+*.idsig
+*.aab
+# Локальные настройки и ключи подписи
+local.properties
+*.jks
+*.keystore
+.env

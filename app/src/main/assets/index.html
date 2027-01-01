@@ -1,0 +1,1014 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Энергетик PRO</title>
+<style>
+/* Layout: инструментальная панель — вкладки сверху, слева поля ввода, справа «табло» с результатом */
+:root {
+  --bg: #EEF1F4;
+  --surface: #FFFFFF;
+  --fg: #15212C;
+  --muted: #5B6977;
+  --line: #D3DAE1;
+  --accent: #B86E00;
+  --accent-soft: #FFF1D9;
+  --meter-bg: #17222D;
+  --meter-fg: #F5B12A;
+  --meter-dim: #8D9BA8;
+  --meter-line: #2A3846;
+  --warn: #B3261E;
+  --font-display: "Roboto Condensed", Roboto, system-ui, sans-serif;
+  --font-body: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Roboto Mono", "Droid Sans Mono", ui-monospace, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0D141B; --surface: #151F29; --fg: #E4EBF1; --muted: #94A2AF; --line: #273441;
+    --accent: #F2A922; --accent-soft: #2B2412;
+    --meter-bg: #070C11; --meter-fg: #F5B12A; --meter-dim: #7F8D9A; --meter-line: #1F2B37;
+    --warn: #FF8A80; color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  -webkit-tap-highlight-color: transparent;
+}
+[hidden] { display: none !important; }
+.wrap {
+  max-width: 1040px; margin: 0 auto;
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 24px; margin-bottom: 16px; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: 1.6rem; letter-spacing: -0.01em; margin: 0; }
+h1 .bolt { color: var(--accent); }
+header p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+
+nav.tabs-scroll { overflow-x: auto; margin-bottom: 16px; scrollbar-width: none; position: sticky; top: 0; z-index: 5; background: var(--bg); }
+nav.tabs-scroll::-webkit-scrollbar { display: none; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); min-width: max-content; }
+.tabs a {
+  display: block; padding: 12px 14px; text-decoration: none; color: var(--muted);
+  font-weight: 500; font-size: 0.95rem; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  white-space: nowrap;
+}
+.tabs a[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+.tabs a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+.panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .panel { grid-template-columns: minmax(0, 1fr); } }
+
+.inputs { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 14px; min-width: 0; }
+.inputs h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.1rem; margin: 0; }
+.inputs .lead { margin: -6px 0 0; color: var(--muted); font-size: 0.88rem; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.field { display: grid; gap: 4px; min-width: 0; }
+.field label { font-size: 0.78rem; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+input, select {
+  font: inherit; font-size: 16px; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 6px; padding: 10px; width: 100%; min-width: 0;
+}
+input { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+input[aria-invalid="true"] { border-color: var(--warn); }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button {
+  flex: 1; font: inherit; font-size: 0.9rem; font-weight: 500; padding: 10px 6px; border: 0; cursor: pointer;
+  background: var(--bg); color: var(--muted);
+}
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button:disabled { opacity: 0.4; cursor: not-allowed; }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--fg); box-shadow: inset 0 -2px 0 var(--accent); }
+
+/* Табло с результатом */
+.meter {
+  background: var(--meter-bg); color: #E4EBF1; border-radius: 10px; padding: 18px;
+  display: grid; gap: 14px; min-width: 0; position: sticky; top: 60px;
+}
+@media (max-width: 760px) { .meter { position: static; } }
+.meter .cap { font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--meter-dim); }
+.main-val { font-family: var(--font-mono); font-weight: 600; font-size: clamp(1.8rem, 8vw, 2.6rem); line-height: 1.1; color: var(--meter-fg); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.main-val small { font-size: 0.45em; font-weight: 500; color: #E4EBF1; margin-left: 6px; }
+.vals { display: grid; gap: 0; margin: 0; }
+.vals div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--meter-line); }
+.vals dt { color: var(--meter-dim); font-size: 0.88rem; }
+.vals dd { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+.formula { font-family: var(--font-mono); font-size: 0.8rem; color: var(--meter-dim); border-top: 1px dashed var(--meter-line); padding-top: 10px; white-space: pre-wrap; }
+.note { font-size: 0.85rem; color: var(--meter-dim); margin: 0; }
+.note.bad { color: #FF8A80; }
+
+/* Таблица конвертера */
+.conv-table { width: 100%; border-collapse: collapse; }
+.conv-table td { padding: 7px 0; border-top: 1px solid var(--meter-line); }
+.conv-table td:first-child { color: var(--meter-dim); font-size: 0.88rem; padding-right: 12px; }
+.conv-table td:last-child { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.conv-table tr.is-from td:last-child { color: var(--meter-fg); }
+
+footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68ch; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Энергетик <span class="bolt">PRO</span></h1>
+    <p>Конвертер единиц и инженерные калькуляторы для электрика и энергетика</p>
+  </header>
+
+  <nav class="tabs-scroll" aria-label="Калькуляторы">
+    <div class="tabs" role="tablist">
+      <a href="#convert" role="tab" data-tab="convert">Конвертер</a>
+      <a href="#power" role="tab" data-tab="power">Мощность и ток</a>
+      <a href="#ohm" role="tab" data-tab="ohm">Закон Ома</a>
+      <a href="#cable" role="tab" data-tab="cable">Сечение кабеля</a>
+      <a href="#breaker" role="tab" data-tab="breaker">Выбор автомата</a>
+      <a href="#rcd" role="tab" data-tab="rcd">Выбор УЗО</a>
+      <a href="#sc" role="tab" data-tab="sc">Токи КЗ</a>
+      <a href="#comp" role="tab" data-tab="comp">Компенсация Q</a>
+      <a href="#cost" role="tab" data-tab="cost">Расход и стоимость</a>
+    </div>
+  </nav>
+
+  <!-- Конвертер -->
+  <section class="panel" id="tab-convert" role="tabpanel">
+    <div class="inputs">
+      <h2>Конвертер единиц</h2>
+      <div class="field">
+        <label for="cv-cat">Величина</label>
+        <select id="cv-cat">
+          <option value="energy">Энергия и теплота</option>
+          <option value="power">Мощность</option>
+          <option value="voltage">Напряжение</option>
+          <option value="current">Ток</option>
+          <option value="resistance">Сопротивление</option>
+        </select>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="cv-val">Значение</label>
+          <input id="cv-val" type="text" inputmode="decimal" value="1">
+        </div>
+        <div class="field">
+          <label for="cv-unit">Единица</label>
+          <select id="cv-unit"></select>
+        </div>
+      </div>
+      <p class="lead">Десятичный разделитель — запятая или точка. Т у.т. — тонна условного топлива (7 Гкал), т н.э. — тонна нефтяного эквивалента.</p>
+    </div>
+    <div class="meter" aria-live="polite">
+      <span class="cap">Результат</span>
+      <table class="conv-table"><tbody id="cv-out"></tbody></table>
+    </div>
+  </section>
+
+  <!-- Мощность и ток -->
+  <section class="panel" id="tab-power" role="tabpanel" hidden>
+    <div class="inputs">
+      <h2>Мощность и ток</h2>
+      <div class="field">
+        <label id="pw-ph-l">Сеть</label>
+        <div class="seg" id="pw-ph" role="group" aria-labelledby="pw-ph-l">
+          <button type="button" data-v="1">1 фаза</button>
+          <button type="button" data-v="3" aria-pressed="true">3 фазы</button>
+        </div>
+      </div>
+      <div class="field">
+        <label id="pw-mode-l">Известно</label>
+        <div class="seg" id="pw-mode" role="group" aria-labelledby="pw-mode-l">
+          <button type="button" data-v="p" aria-pressed="true">Мощность → ток</button>
+          <button type="button" data-v="i">Ток → мощность</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field" id="pw-p-f">
+          <label for="pw-p">Активная мощность P, кВт</label>
+          <input id="pw-p" type="text" inputmode="decimal" value="15">
+        </div>
+        <div class="field" id="pw-i-f" hidden>
+          <label for="pw-i">Ток I, А</label>
+          <input id="pw-i" type="text" inputmode="decimal" value="28">
+        </div>
+        <div class="field">
+          <label for="pw-u">Напряжение U, В</label>
+          <input id="pw-u" type="text" inputmode="decimal" value="400">
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="pw-cos">cos φ</label>
+          <input id="pw-cos" type="text" inputmode="decimal" value="0,85">
+        </div>
+        <div class="field">
+          <label for="pw-eta">КПД η, %</label>
+          <input id="pw-eta" type="text" inputmode="decimal" value="100">
+        </div>
+      </div>
+      <p class="lead">Для трёхфазной сети вводите линейное напряжение (400 В), для однофазной — фазное (230 В). КПД учитывайте для двигателей: P на шильдике — механическая мощность на валу.</p>
+    </div>
+    <div class="meter" aria-live="polite" id="pw-out"></div>
+  </section>
+
+  <!-- Закон Ома -->
+  <section class="panel" id="tab-ohm" role="tabpanel" hidden>
+    <div class="inputs">
+      <h2>Закон Ома</h2>
+      <div class="field">
+        <label for="ohm-pair">Известные величины</label>
+        <select id="ohm-pair">
+          <option value="UI">Напряжение U и ток I</option>
+          <option value="UR">Напряжение U и сопротивление R</option>
+          <option value="IR">Ток I и сопротивление R</option>
+          <option value="PU">Мощность P и напряжение U</option>
+          <option value="PI">Мощность P и ток I</option>
+          <option value="PR">Мощность P и сопротивление R</option>
+        </select>
+      </div>
+      <div class="row">
+        <div class="field" data-q="U"><label for="ohm-U">Напряжение U, В</label><input id="ohm-U" type="text" inputmode="decimal" value="230"></div>
+        <div class="field" data-q="I"><label for="ohm-I">Ток I, А</label><input id="ohm-I" type="text" inputmode="decimal" value="10"></div>
+        <div class="field" data-q="R" hidden><label for="ohm-R">Сопротивление R, Ом</label><input id="ohm-R" type="text" inputmode="decimal" value="23"></div>
+        <div class="field" data-q="P" hidden><label for="ohm-P">Мощность P, Вт</label><input id="ohm-P" type="text" inputmode="decimal" value="2300"></div>
+      </div>
+      <p class="lead">Для цепей постоянного тока и активной нагрузки переменного тока (нагреватели, лампы накаливания).</p>
+    </div>
+    <div class="meter" aria-live="polite" id="ohm-out"></div>
+  </section>
+
+  <!-- Сечение кабеля -->
+  <section class="panel" id="tab-cable" role="tabpanel" hidden>
+    <div class="inputs">
+      <h2>Сечение кабеля</h2>
+      <div class="field">
+        <label id="cb-mode-l">Режим</label>
+        <div class="seg" id="cb-mode" role="group" aria-labelledby="cb-mode-l">
+          <button type="button" data-v="sel" aria-pressed="true">Подобрать по нагрузке</button>
+          <button type="button" data-v="chk">Проверить кабель</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label id="cb-ph-l">Сеть</label>
+          <div class="seg" id="cb-ph" role="group" aria-labelledby="cb-ph-l">
+            <button type="button" data-v="1">1 фаза</button>
+            <button type="button" data-v="3" aria-pressed="true">3 фазы</button>
+          </div>
+        </div>
+        <div class="field">
+          <label id="cb-mat-l">Материал жилы</label>
+          <div class="seg" id="cb-mat" role="group" aria-labelledby="cb-mat-l">
+            <button type="button" data-v="cu" aria-pressed="true">Медь</button>
+            <button type="button" data-v="al">Алюминий</button>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field" id="cb-i-f"><label for="cb-i">Ток нагрузки I, А</label><input id="cb-i" type="text" inputmode="decimal" value="32"></div>
+        <div class="field"><label for="cb-l">Длина линии L, м</label><input id="cb-l" type="text" inputmode="decimal" value="120"></div>
+      </div>
+      <div class="row" id="cb-chk" hidden>
+        <div class="field"><label for="cb-cores">Число жил</label>
+          <select id="cb-cores"><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select>
+        </div>
+        <div class="field"><label for="cb-sec">Сечение жилы, мм²</label><select id="cb-sec"></select></div>
+        <div class="field"><label for="cb-n">Кабелей параллельно</label><input id="cb-n" type="text" inputmode="numeric" value="1"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="cb-u">Напряжение U, В</label><input id="cb-u" type="text" inputmode="decimal" value="400"></div>
+        <div class="field"><label for="cb-cos">cos φ</label><input id="cb-cos" type="text" inputmode="decimal" value="0,9"></div>
+        <div class="field"><label for="cb-du">Допустимая ΔU, %</label><input id="cb-du" type="text" inputmode="decimal" value="5"></div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label id="cb-lay-l">Прокладка</label>
+          <div class="seg" id="cb-lay" role="group" aria-labelledby="cb-lay-l">
+            <button type="button" data-v="air" aria-pressed="true">В воздухе</button>
+            <button type="button" data-v="ground">В земле</button>
+          </div>
+        </div>
+        <div class="field"><label for="cb-kp">Поправочный коэффициент</label><input id="cb-kp" type="text" inputmode="decimal" value="1"></div>
+      </div>
+      <p class="lead" id="cb-lead-chk" hidden>Введите кабель, например ВВГ 3×120: число жил 3, сечение 120. Приложение покажет, какой ток и мощность он выдержит по нагреву, на какую длину его хватит при полной нагрузке и какую мощность он передаст на вашей длине с учётом потери напряжения. Для четырёх- и пятижильных кабелей допустимый ток берётся как для трёхжильных с коэффициентом 0,92 (ПУЭ п. 1.3.10). Нулевые и защитные жилы ток не нагружают.</p>
+      <p class="lead" id="cb-lead-sel">Сечение выбирается по двум условиям, берётся большее: допустимый длительный ток (ПУЭ, табл. 1.3.6 и 1.3.7; двухжильный кабель для 1 фазы, трёхжильный для 3 фаз) и потеря напряжения. Поправочный коэффициент учитывает температуру среды и прокладку рядом с другими кабелями (ПУЭ, табл. 1.3.3 и 1.3.26). Если одного кабеля до 185 мм² не хватает, приложение предложит параллельные кабели. Длина — в одну сторону. Индуктивное сопротивление не учитывается.</p>
+    </div>
+    <div class="meter" aria-live="polite" id="cb-out"></div>
+  </section>
+
+  <!-- Выбор автомата -->
+  <section class="panel" id="tab-breaker" role="tabpanel" hidden>
+    <div class="inputs">
+      <h2>Выбор автоматического выключателя</h2>
+      <div class="row">
+        <div class="field">
+          <label id="br-ph-l">Сеть</label>
+          <div class="seg" id="br-ph" role="group" aria-labelledby="br-ph-l">
+            <button type="button" data-v="1">1 фаза</button>
+            <button type="button" data-v="3" aria-pressed="true">3 фазы</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="br-load">Тип нагрузки</label>
+          <select id="br-load">
+            <option value="gen">Общая, розетки</option>
+            <option value="light">Освещение</option>
+            <option value="motor" selected>Электродвигатель</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="br-p">Мощность P, кВт</label><input id="br-p" type="text" inputmode="decimal" value="11"></div>
+        <div class="field"><label for="br-u">Напряжение U, В</label><input id="br-u" type="text" inputmode="decimal" value="400"></div>
+        <div class="field"><label for="br-cos">cos φ</label><input id="br-cos" type="text" inputmode="decimal" value="0,86"></div>
+      </div>
+      <div class="row" id="br-motor">
+        <div class="field"><label for="br-eta">КПД двигателя, %</label><input id="br-eta" type="text" inputmode="decimal" value="88"></div>
+        <div class="field"><label for="br-kp">Кратность пуск. тока Iп/Iн</label><input id="br-kp" type="text" inputmode="decimal" value="7"></div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label id="br-mat-l">Кабель</label>
+          <div class="seg" id="br-mat" role="group" aria-labelledby="br-mat-l">
+            <button type="button" data-v="cu" aria-pressed="true">Медь</button>
+            <button type="button" data-v="al">Алюминий</button>
+          </div>
+        </div>
+        <div class="field">
+          <label id="br-lay-l">Прокладка</label>
+          <div class="seg" id="br-lay" role="group" aria-labelledby="br-lay-l">
+            <button type="button" data-v="air" aria-pressed="true">В воздухе</button>
+            <button type="button" data-v="ground">В земле</button>
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <label for="br-s">Сечение жилы, мм²</label>
+        <select id="br-s"></select>
+      </div>
+      <p class="lead">Допустимые токи — по ПУЭ, табл. 1.3.6 (медь) и 1.3.7 (алюминий) для кабелей с резиновой или ПВХ-изоляцией: двухжильный для 1 фазы, трёхжильный для 3 фаз.</p>
+    </div>
+    <div class="meter" aria-live="polite" id="br-out"></div>
+  </section>
+
+  <!-- Выбор УЗО -->
+  <section class="panel" id="tab-rcd" role="tabpanel" hidden>
+    <div class="inputs">
+      <h2>Выбор УЗО и дифавтомата</h2>
+      <div class="field">
+        <label id="rc-ph-l">Сеть</label>
+        <div class="seg" id="rc-ph" role="group" aria-labelledby="rc-ph-l">
+          <button type="button" data-v="1" aria-pressed="true">1 фаза</button>
+          <button type="button" data-v="3">3 фазы</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="rc-pur">Назначение</label>
+        <select id="rc-pur">
+          <option value="sock">Розетки и общие группы</option>
+          <option value="bath">Ванная, душ, сауна</option>
+          <option value="out">Наружные розетки, гараж, улица</option>
+          <option value="fire">Вводное противопожарное</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="rc-load">Нагрузка на линии</label>
+        <select id="rc-load">
+          <option value="res">Нагреватели, лампы, простые приборы</option>
+          <option value="el" selected>Электроника, стиральная и посудомоечная машины</option>
+          <option value="fc1">Инверторная техника: кондиционер, однофазный частотник</option>
+          <option value="fc3">Трёхфазный частотник, зарядка электромобиля, солнечный инвертор</option>
+        </select>
+      </div>
+      <div class="row">
+        <div class="field"><label for="rc-br">Автомат линии, А</label><select id="rc-br"></select></div>
+        <div class="field"><label for="rc-il">Ток нагрузки, А</label><input id="rc-il" type="text" inputmode="decimal" value="10"></div>
+        <div class="field"><label for="rc-l">Длина линии, м</label><input id="rc-l" type="text" inputmode="decimal" value="30"></div>
+      </div>
+      <p class="lead">Ток утечки оценивается по ПУЭ п. 7.1.83: 0,4 мА на 1 А тока нагрузки и 10 мкА на 1 м фазного проводника. Суммарная утечка должна быть не больше трети уставки УЗО.</p>
+    </div>
+    <div class="meter" aria-live="polite" id="rc-out"></div>
+  </section>
+
+  <!-- Токи КЗ -->
+  <section class="panel" id="tab-sc" role="tabpanel" hidden>
+    <div class="inputs">
+      <h2>Токи короткого замыкания в сети 0,4 кВ</h2>
+      <div class="row">
+        <div class="field">
+          <label for="sc-st">Трансформатор Sт, кВА</label>
+          <select id="sc-st"></select>
+        </div>
+        <div class="field">
+          <label id="sc-sch-l">Схема обмоток</label>
+          <div class="seg" id="sc-sch" role="group" aria-labelledby="sc-sch-l">
+            <button type="button" data-v="y" aria-pressed="true">Y/Yн</button>
+            <button type="button" data-v="d">Δ/Yн</button>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label id="sc-mat-l">Материал жил</label>
+          <div class="seg" id="sc-mat" role="group" aria-labelledby="sc-mat-l">
+            <button type="button" data-v="cu" aria-pressed="true">Медь</button>
+            <button type="button" data-v="al">Алюминий</button>
+          </div>
+        </div>
+        <div class="field"><label for="sc-l">Длина линии L, м</label><input id="sc-l" type="text" inputmode="decimal" value="150"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="sc-sf">Сечение фазы, мм²</label><input id="sc-sf" type="text" inputmode="decimal" value="16"></div>
+        <div class="field"><label for="sc-sn">Сечение N / PE, мм²</label><input id="sc-sn" type="text" inputmode="decimal" value="16"></div>
+        <div class="field"><label for="sc-rk">Сопр. контактов, мОм</label><input id="sc-rk" type="text" inputmode="decimal" value="15"></div>
+      </div>
+      <div class="field"><label for="sc-skz">Мощность КЗ сети 10 кВ, МВА (пусто — бесконечная)</label><input id="sc-skz" type="text" inputmode="decimal" value="200"></div>
+      <div class="row">
+        <div class="field">
+          <label for="sc-in">Автомат в начале линии, А</label>
+          <select id="sc-in"></select>
+        </div>
+        <div class="field">
+          <label id="sc-ch-l">Характеристика</label>
+          <div class="seg" id="sc-ch" role="group" aria-labelledby="sc-ch-l">
+            <button type="button" data-v="B">B</button>
+            <button type="button" data-v="C" aria-pressed="true">C</button>
+            <button type="button" data-v="D">D</button>
+          </div>
+        </div>
+      </div>
+      <p class="lead">Однофазный ток КЗ считается упрощённо: Iкз = Uф / (Zт/3 + Zп). Сопротивление петли «фаза–ноль» учитывает обе жилы, индуктивность кабеля 0,08 мОм/м на жилу и переходные сопротивления контактов (обычно 15–30 мОм). Мощность КЗ сети 10 кВ узнайте в сетевой организации; если данных нет, 200 МВА — типичное значение. Трансформаторы 1600 и 2500 кВА выпускаются со схемой Δ/Yн.</p>
+    </div>
+    <div class="meter" aria-live="polite" id="sc-out"></div>
+  </section>
+
+  <!-- Компенсация -->
+  <section class="panel" id="tab-comp" role="tabpanel" hidden>
+    <div class="inputs">
+      <h2>Компенсация реактивной мощности</h2>
+      <div class="field"><label for="cq-p">Активная мощность P, кВт</label><input id="cq-p" type="text" inputmode="decimal" value="250"></div>
+      <div class="row">
+        <div class="field"><label for="cq-c1">cos φ до компенсации</label><input id="cq-c1" type="text" inputmode="decimal" value="0,72"></div>
+        <div class="field"><label for="cq-c2">cos φ целевой</label><input id="cq-c2" type="text" inputmode="decimal" value="0,95"></div>
+      </div>
+      <div class="field"><label for="cq-u">Напряжение сети U, В (для расчёта тока)</label><input id="cq-u" type="text" inputmode="decimal" value="400"></div>
+      <p class="lead">Расчёт мощности конденсаторной установки (УКРМ) для трёхфазной сети.</p>
+    </div>
+    <div class="meter" aria-live="polite" id="cq-out"></div>
+  </section>
+
+  <!-- Стоимость -->
+  <section class="panel" id="tab-cost" role="tabpanel" hidden>
+    <div class="inputs">
+      <h2>Расход и стоимость электроэнергии</h2>
+      <div class="row">
+        <div class="field"><label for="co-p">Мощность, кВт</label><input id="co-p" type="text" inputmode="decimal" value="3,5"></div>
+        <div class="field"><label for="co-k">Коэффициент загрузки, %</label><input id="co-k" type="text" inputmode="decimal" value="70"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="co-h">Часов в сутки</label><input id="co-h" type="text" inputmode="decimal" value="8"></div>
+        <div class="field"><label for="co-d">Дней</label><input id="co-d" type="text" inputmode="decimal" value="30"></div>
+      </div>
+      <div class="field"><label for="co-t">Тариф за 1 кВт·ч</label><input id="co-t" type="text" inputmode="decimal" value="6,2"></div>
+      <p class="lead">Пример: обогреватель 3,5 кВт с терморегулятором работает примерно 70% времени. Сумма — в валюте тарифа.</p>
+    </div>
+    <div class="meter" aria-live="polite" id="co-out"></div>
+  </section>
+
+  <footer>Расчёты справочные. Окончательный выбор кабеля и защиты выполняйте по ПУЭ: сечение проверяется ещё и по допустимому длительному току, условиям прокладки и отключению КЗ.</footer>
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const SQ3 = Math.sqrt(3);
+
+  function num(id) {
+    const el = $(id);
+    const s = el.value.trim().replace(/\s/g, '').replace(',', '.');
+    const v = s === '' ? NaN : Number(s);
+    el.setAttribute('aria-invalid', s !== '' && !isFinite(v) ? 'true' : 'false');
+    return v;
+  }
+
+  function fmt(x, maxFrac) {
+    if (!isFinite(x)) return '—';
+    const a = Math.abs(x);
+    if (a !== 0 && (a >= 1e12 || a < 1e-5)) {
+      const [m, e] = x.toExponential(4).split('e');
+      return Number(m).toLocaleString('ru-RU', { maximumFractionDigits: 4 }) + ' × 10' + sup(Number(e));
+    }
+    const f = maxFrac !== undefined ? maxFrac : a >= 1000 ? 2 : a >= 10 ? 3 : a >= 1 ? 4 : 6;
+    return x.toLocaleString('ru-RU', { maximumFractionDigits: f });
+  }
+  function sup(n) {
+    const m = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
+    return String(n).split('').map((c) => m[c]).join('');
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  // Рендер табло: main = {label, value, unit}, rows = [[label, value, unit]], formula, notes
+  function render(id, o) {
+    let h = '<span class="cap">' + esc(o.main.label) + '</span>';
+    h += '<div class="main-val">' + esc(o.main.value) + (o.main.unit ? '<small>' + esc(o.main.unit) + '</small>' : '') + '</div>';
+    if (o.rows && o.rows.length) {
+      h += '<dl class="vals">' + o.rows.map((r) => '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + (r[2] ? ' ' + esc(r[2]) : '') + '</dd></div>').join('') + '</dl>';
+    }
+    (o.notes || []).forEach((n) => { h += '<p class="note' + (n.bad ? ' bad' : '') + '">' + esc(n.text) + '</p>'; });
+    if (o.formula) h += '<div class="formula">' + esc(o.formula) + '</div>';
+    $(id).innerHTML = h;
+  }
+  function renderEmpty(id, msg) {
+    $(id).innerHTML = '<span class="cap">Результат</span><div class="main-val">—</div><p class="note">' + esc(msg) + '</p>';
+  }
+
+  // Сегментные переключатели
+  function seg(id, onChange) {
+    const g = $(id);
+    g.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      g.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+      onChange && onChange(b.dataset.v);
+    });
+    g.querySelectorAll('button').forEach((x) => { if (!x.hasAttribute('aria-pressed')) x.setAttribute('aria-pressed', 'false'); });
+  }
+  const segVal = (id) => $(id).querySelector('[aria-pressed="true"]').dataset.v;
+
+  // ---------- Конвертер ----------
+  const UNITS = {
+    energy: [
+      ['Дж', 'джоуль', 1], ['кДж', 'килоджоуль', 1e3], ['МДж', 'мегаджоуль', 1e6], ['ГДж', 'гигаджоуль', 1e9],
+      ['Вт·ч', 'ватт-час', 3600], ['кВт·ч', 'киловатт-час', 3.6e6], ['МВт·ч', 'мегаватт-час', 3.6e9], ['ГВт·ч', 'гигаватт-час', 3.6e12],
+      ['ккал', 'килокалория', 4186.8], ['Мкал', 'мегакалория', 4.1868e6], ['Гкал', 'гигакалория', 4.1868e9],
+      ['т у.т.', 'тонна условного топлива', 29.3076e9], ['т н.э.', 'тонна нефтяного эквивалента', 41.868e9],
+      ['BTU', 'британская тепловая единица', 1055.05585], ['MMBtu', 'миллион BTU', 1055.05585e6]
+    ],
+    power: [
+      ['Вт', 'ватт', 1], ['кВт', 'киловатт', 1e3], ['МВт', 'мегаватт', 1e6], ['ГВт', 'гигаватт', 1e9],
+      ['л.с.', 'лошадиная сила (метрич.)', 735.49875], ['hp', 'лошадиная сила (англ.)', 745.69987],
+      ['ккал/ч', 'килокалория в час', 1.163], ['Гкал/ч', 'гигакалория в час', 1.163e6], ['BTU/ч', 'BTU в час', 0.29307107]
+    ],
+    voltage: [['мкВ', 'микровольт', 1e-6], ['мВ', 'милливольт', 1e-3], ['В', 'вольт', 1], ['кВ', 'киловольт', 1e3], ['МВ', 'мегавольт', 1e6]],
+    current: [['мкА', 'микроампер', 1e-6], ['мА', 'миллиампер', 1e-3], ['А', 'ампер', 1], ['кА', 'килоампер', 1e3]],
+    resistance: [['мкОм', 'микроом', 1e-6], ['мОм', 'миллиом', 1e-3], ['Ом', 'ом', 1], ['кОм', 'килоом', 1e3], ['МОм', 'мегаом', 1e6], ['ГОм', 'гигаом', 1e9]]
+  };
+  const DEFAULT_UNIT = { energy: 'Гкал', power: 'кВт', voltage: 'кВ', current: 'А', resistance: 'МОм' };
+
+  function fillUnits() {
+    const cat = $('cv-cat').value;
+    $('cv-unit').innerHTML = UNITS[cat].map((u) => '<option value="' + esc(u[0]) + '">' + esc(u[0] + ' — ' + u[1]) + '</option>').join('');
+    $('cv-unit').value = DEFAULT_UNIT[cat];
+  }
+  function convert() {
+    const cat = $('cv-cat').value, from = $('cv-unit').value, v = num('cv-val');
+    const list = UNITS[cat];
+    const f = list.find((u) => u[0] === from);
+    if (!isFinite(v)) { $('cv-out').innerHTML = '<tr><td colspan="2">Введите число</td></tr>'; return; }
+    const base = v * f[2];
+    $('cv-out').innerHTML = list.map((u) =>
+      '<tr class="' + (u[0] === from ? 'is-from' : '') + '"><td>' + esc(u[1]) + '</td><td>' + esc(fmt(base / u[2])) + ' ' + esc(u[0]) + '</td></tr>'
+    ).join('');
+  }
+  $('cv-cat').addEventListener('change', () => { fillUnits(); convert(); });
+  $('cv-unit').addEventListener('change', convert);
+  $('cv-val').addEventListener('input', convert);
+  fillUnits();
+
+  // ---------- Мощность и ток ----------
+  function power() {
+    const ph = segVal('pw-ph'), mode = segVal('pw-mode');
+    $('pw-p-f').hidden = mode !== 'p';
+    $('pw-i-f').hidden = mode !== 'i';
+    const U = num('pw-u'), cos = num('pw-cos'), eta = num('pw-eta') / 100;
+    const k = ph === '3' ? SQ3 : 1;
+    if (!(U > 0) || !(cos > 0 && cos <= 1) || !(eta > 0 && eta <= 1)) return renderEmpty('pw-out', 'Проверьте U > 0, cos φ от 0 до 1 и КПД от 1 до 100%.');
+    const sin = Math.sqrt(1 - cos * cos);
+    let P, I, Pin;
+    if (mode === 'p') {
+      P = num('pw-p'); if (!(P >= 0)) return renderEmpty('pw-out', 'Введите мощность.');
+      Pin = P / eta; I = (Pin * 1000) / (k * U * cos);
+    } else {
+      I = num('pw-i'); if (!(I >= 0)) return renderEmpty('pw-out', 'Введите ток.');
+      Pin = (k * U * I * cos) / 1000; P = Pin * eta;
+    }
+    const S = Pin / cos, Q = S * sin;
+    const kTxt = ph === '3' ? '√3·' : '';
+    const rows = [
+      ['Потребляемая P', fmt(Pin, 2), 'кВт'],
+      ['Реактивная Q', fmt(Q, 2), 'квар'],
+      ['Полная S', fmt(S, 2), 'кВА'],
+      ['tg φ', fmt(sin / cos, 3), '']
+    ];
+    if (eta < 1) rows.unshift(['Мощность на валу', fmt(P, 2), 'кВт']);
+    if (mode === 'p') {
+      render('pw-out', { main: { label: 'Ток в линии', value: fmt(I, 1), unit: 'А' }, rows,
+        formula: 'I = P / (' + kTxt + 'U · cos φ' + (eta < 1 ? ' · η' : '') + ')\nS = P / cos φ,  Q = S · sin φ' });
+    } else {
+      render('pw-out', { main: { label: eta < 1 ? 'Мощность на валу' : 'Активная мощность', value: fmt(P, 2), unit: 'кВт' },
+        rows: rows.filter((r) => r[0] !== 'Мощность на валу'),
+        formula: 'P = ' + kTxt + 'U · I · cos φ' + (eta < 1 ? ' · η' : '') + '\nS = ' + kTxt + 'U · I,  Q = S · sin φ' });
+    }
+  }
+  seg('pw-ph', (v) => { $('pw-u').value = v === '3' ? '400' : '230'; power(); });
+  seg('pw-mode', power);
+  ['pw-p', 'pw-i', 'pw-u', 'pw-cos', 'pw-eta'].forEach((id) => $(id).addEventListener('input', power));
+
+  // ---------- Закон Ома ----------
+  const UNIT = { U: 'В', I: 'А', R: 'Ом', P: 'Вт' };
+  const NAME = { U: 'Напряжение', I: 'Ток', R: 'Сопротивление', P: 'Мощность' };
+  function ohm() {
+    const pair = $('ohm-pair').value;
+    document.querySelectorAll('#tab-ohm [data-q]').forEach((f) => { f.hidden = !pair.includes(f.dataset.q); });
+    const g = {}; for (const q of pair) g[q] = num('ohm-' + q);
+    if (!Object.values(g).every((v) => v > 0)) return renderEmpty('ohm-out', 'Введите две положительные величины.');
+    let U, I, R, P, f;
+    switch (pair) {
+      case 'UI': U = g.U; I = g.I; R = U / I; P = U * I; f = 'R = U / I\nP = U · I'; break;
+      case 'UR': U = g.U; R = g.R; I = U / R; P = U * U / R; f = 'I = U / R\nP = U² / R'; break;
+      case 'IR': I = g.I; R = g.R; U = I * R; P = I * I * R; f = 'U = I · R\nP = I² · R'; break;
+      case 'PU': P = g.P; U = g.U; I = P / U; R = U * U / P; f = 'I = P / U\nR = U² / P'; break;
+      case 'PI': P = g.P; I = g.I; U = P / I; R = P / (I * I); f = 'U = P / I\nR = P / I²'; break;
+      case 'PR': P = g.P; R = g.R; U = Math.sqrt(P * R); I = Math.sqrt(P / R); f = 'U = √(P · R)\nI = √(P / R)'; break;
+    }
+    const all = { U, I, R, P };
+    const unknown = ['U', 'I', 'R', 'P'].filter((q) => !pair.includes(q));
+    const m = unknown[0];
+    render('ohm-out', {
+      main: { label: NAME[m], value: fmt(all[m]), unit: UNIT[m] },
+      rows: [[NAME[unknown[1]], fmt(all[unknown[1]]), UNIT[unknown[1]]]].concat(pair.split('').map((q) => [NAME[q] + ' (дано)', fmt(all[q]), UNIT[q]])),
+      formula: f
+    });
+  }
+  $('ohm-pair').addEventListener('change', ohm);
+  ['ohm-U', 'ohm-I', 'ohm-R', 'ohm-P'].forEach((id) => $(id).addEventListener('input', ohm));
+
+  // ---------- Сечение кабеля ----------
+  const SECTIONS = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300];
+  const RHO = { cu: 0.0175, al: 0.028 }; // Ом·мм²/м при 20 °C
+  function cableSelect() {
+    const ph = segVal('cb-ph'), mat = segVal('cb-mat'), lay = segVal('cb-lay');
+    const I = num('cb-i'), L = num('cb-l'), U = num('cb-u'), cos = num('cb-cos'), du = num('cb-du'), kp = num('cb-kp');
+    if (!(I > 0 && L > 0 && U > 0 && cos > 0 && cos <= 1 && du > 0 && kp > 0 && kp <= 1.5)) return renderEmpty('cb-out', 'Заполните все поля положительными числами; cos φ — не больше 1, поправочный коэффициент — от 0 до 1,5.');
+    const k = ph === '3' ? SQ3 : 2, rho = RHO[mat], col = ampCol(ph, lay), tbl = AMP[mat];
+    const Sdu = (k * I * rho * L * cos) / (du / 100 * U); // минимум по потере напряжения (суммарное сечение)
+    const heatRow1 = tbl.find((r) => r[col] * kp >= I);   // минимум по нагреву одним кабелем
+    // Подбор: сначала один кабель, затем 2, 3… параллельных
+    let n, row;
+    for (n = 1; n <= 8; n++) {
+      row = tbl.find((r) => r[col] * kp >= I / n && r[0] * n >= Sdu);
+      if (row) break;
+    }
+    const matTxt = mat === 'cu' ? 'Cu' : 'Al';
+    if (!row) return renderEmpty('cb-out', 'Даже 8 параллельных кабелей по 185 мм² не хватает. Поднимите напряжение или разделите нагрузку.');
+    const S = row[0], Iz = row[col] * kp;
+    const dU = (k * I * rho * L * cos) / (S * n);
+    const Rl = rho * L / (S * n);
+    const heatS = tbl.find((r) => r[col] * kp >= I / n)[0], duS = SECTIONS.find((x) => x * n >= Sdu);
+    const decisive = heatS >= (duS || 0) ? 'нагрев (допустимый ток)' : 'потеря напряжения';
+    const notes = [];
+    if (n > 1) notes.push({ text: 'Один кабель до 185 мм² не проходит по току, нужно ' + n + ' параллельных кабеля. Если они лежат рядом, уменьшите поправочный коэффициент (ПУЭ, табл. 1.3.26) и пересчитайте.' });
+    notes.push({ text: 'Определяющее условие: ' + decisive + '.' });
+    notes.push({ text: 'Номинал автомата должен быть не больше допустимого тока линии (' + fmt(Iz * n, 0) + ' А).' });
+    render('cb-out', {
+      main: { label: n > 1 ? 'Параллельные кабели' : 'Сечение жилы', value: (n > 1 ? n + ' × ' : '') + fmt(S), unit: 'мм² ' + matTxt },
+      rows: [
+        ['Минимум по нагреву (1 кабель)', heatRow1 ? fmt(heatRow1[0]) : '> 185', 'мм²'],
+        ['Минимум по потере напряжения', fmt(Sdu, 2), 'мм²'],
+        ['Допустимый ток' + (n > 1 ? ' одного кабеля' : ''), fmt(Iz, 0), 'А'],
+        ['Ток' + (n > 1 ? ' на один кабель' : ' нагрузки'), fmt(I / n, 1), 'А'],
+        ['Потеря напряжения', fmt(dU, 2) + ' В · ' + fmt(dU / U * 100, 2), '%'],
+        ['Напряжение у нагрузки', fmt(U - dU, 1), 'В'],
+        ['Потери мощности', fmt((ph === '3' ? 3 : 2) * I * I * Rl / 1000, 2), 'кВт']
+      ],
+      notes,
+      formula: 'Iдоп · Kп ≥ I\nS ≥ ' + (ph === '3' ? '√3' : '2') + ' · I · ρ · L · cos φ / ΔU\nρ = ' + String(rho).replace('.', ',') + ' Ом·мм²/м (' + (mat === 'cu' ? 'медь' : 'алюминий') + ', 20 °C)'
+    });
+  }
+  function fillCbSec() {
+    const mat = segVal('cb-mat'), prev = $('cb-sec').value || '120';
+    $('cb-sec').innerHTML = AMP[mat].map((r) => '<option value="' + r[0] + '">' + fmt(r[0]) + '</option>').join('');
+    $('cb-sec').value = AMP[mat].some((r) => String(r[0]) === prev) ? prev : String(AMP[mat][AMP[mat].length - 1][0]);
+  }
+  function cable() {
+    const chk = segVal('cb-mode') === 'chk';
+    $('cb-chk').hidden = !chk; $('cb-i-f').hidden = chk;
+    $('cb-lead-chk').hidden = !chk; $('cb-lead-sel').hidden = chk;
+    return chk ? cableCheck() : cableSelect();
+  }
+  function cableCheck() {
+    const ph = segVal('cb-ph'), mat = segVal('cb-mat'), lay = segVal('cb-lay');
+    const cores = Number($('cb-cores').value), S = Number($('cb-sec').value);
+    const L = num('cb-l'), U = num('cb-u'), cos = num('cb-cos'), du = num('cb-du'), kp = num('cb-kp'), n = num('cb-n');
+    if (!(L > 0 && U > 0 && cos > 0 && cos <= 1 && du > 0 && kp > 0 && kp <= 1.5 && n >= 1 && Number.isInteger(n))) return renderEmpty('cb-out', 'Заполните все поля положительными числами; cos φ — не больше 1, число кабелей — целое.');
+    if (ph === '3' && cores < 3) return renderEmpty('cb-out', 'Для трёхфазной сети нужен кабель минимум с 3 жилами.');
+    const row = AMP[mat].find((r) => r[0] === S);
+    const k4 = ph === '3' && cores >= 4 ? 0.92 : 1;
+    const Iz1 = row[ampCol(ph, lay)] * kp * k4;   // один кабель
+    const Iz = Iz1 * n;
+    const kU = ph === '3' ? SQ3 : 1, kL = ph === '3' ? SQ3 : 2, rho = RHO[mat];
+    const Pheat = kU * U * Iz * cos / 1000;
+    const dUa = du / 100 * U;
+    const Lmax = dUa * S * n / (kL * Iz * rho * cos);         // длина при полной нагрузке
+    const Idu = dUa * S * n / (kL * rho * L * cos);           // ток, при котором на длине L потеря = ΔU доп
+    const Iok = Math.min(Iz, Idu);
+    const Pok = kU * U * Iok * cos / 1000;
+    const dUfull = kL * Iz * rho * L * cos / (S * n);
+    const br = BREAKERS.filter((b) => b <= Iok).pop();
+    const name = (n > 1 ? n + ' × ' : '') + (mat === 'cu' ? 'ВВГ ' : 'АВВГ ') + cores + '×' + fmt(S);
+    const notes = [];
+    if (Idu < Iz) notes.push({ bad: true, text: 'На длине ' + fmt(L, 0) + ' м ограничивает потеря напряжения: при полной нагрузке по нагреву она составит ' + fmt(dUfull / U * 100, 1) + '%. Поэтому допустимая нагрузка снижена до ' + fmt(Iok, 0) + ' А.' });
+    else notes.push({ text: 'На длине ' + fmt(L, 0) + ' м ограничивает нагрев: потеря напряжения при полном токе ' + fmt(dUfull / U * 100, 2) + '%. Пока линия короче ' + fmt(Lmax, 0) + ' м, длина на допустимую нагрузку не влияет — кабель упирается в нагрев, а не в потерю напряжения.' });
+    if (k4 < 1) notes.push({ text: 'Учтён коэффициент 0,92 для ' + cores + '-жильного кабеля.' });
+    notes.push({ text: br ? 'Автомат для защиты линии — не больше ' + br + ' А.' : 'Ток меньше 6 А — проверьте данные.' });
+    render('cb-out', {
+      main: { label: name + ' — допустимая нагрузка', value: fmt(Pok, 1), unit: 'кВт' },
+      rows: [
+        ['Допустимый ток по нагреву', fmt(Iz, 0), 'А'],
+        ['Мощность по нагреву', fmt(Pheat, 1), 'кВт'],
+        ['Полная мощность по нагреву', fmt(Pheat / cos, 1), 'кВА'],
+        ['Макс. длина при полной нагрузке', fmt(Lmax, 0), 'м'],
+        ['Допустимый ток на длине ' + fmt(L, 0) + ' м', fmt(Iok, 0), 'А'],
+        ['Потеря напряжения при этом', fmt(kL * Iok * rho * L * cos / (S * n) / U * 100, 2), '%']
+      ],
+      notes,
+      formula: 'P = ' + (ph === '3' ? '√3·' : '') + 'U · Iдоп · cos φ\nLmax = ΔU · S / (' + (ph === '3' ? '√3' : '2') + ' · I · ρ · cos φ)'
+    });
+  }
+  seg('cb-mode', cable);
+  seg('cb-ph', (v) => { $('cb-u').value = v === '3' ? '400' : '230'; cable(); });
+  seg('cb-mat', () => { fillCbSec(); cable(); });
+  seg('cb-lay', cable);
+  ['cb-i', 'cb-l', 'cb-u', 'cb-cos', 'cb-du', 'cb-kp', 'cb-n'].forEach((id) => $(id).addEventListener('input', cable));
+  ['cb-cores', 'cb-sec'].forEach((id) => $(id).addEventListener('change', cable));
+
+  // ---------- Выбор автомата ----------
+  const BREAKERS = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 320, 400, 500, 630];
+  // Нижняя и верхняя граница мгновенного расцепления, кратность In (ГОСТ IEC 60898-1)
+  const CHAR = { B: [3, 5], C: [5, 10], D: [10, 20] };
+  // ПУЭ табл. 1.3.6 (медь) и 1.3.7 (алюминий): [сечение, 2-жил. воздух, 2-жил. земля, 3-жил. воздух, 3-жил. земля]
+  const AMP = {
+    cu: [[1.5, 19, 33, 19, 27], [2.5, 27, 44, 25, 38], [4, 38, 55, 35, 49], [6, 50, 70, 42, 60], [10, 70, 105, 55, 90],
+      [16, 90, 135, 75, 115], [25, 115, 175, 95, 150], [35, 140, 210, 120, 180], [50, 175, 265, 145, 225],
+      [70, 215, 320, 180, 275], [95, 260, 385, 220, 330], [120, 300, 445, 260, 385], [150, 350, 505, 305, 435], [185, 405, 570, 350, 500]],
+    al: [[2.5, 21, 34, 19, 29], [4, 29, 42, 27, 38], [6, 38, 55, 32, 46], [10, 55, 80, 42, 70], [16, 70, 105, 60, 90],
+      [25, 90, 135, 75, 115], [35, 105, 160, 90, 140], [50, 135, 205, 110, 175], [70, 165, 245, 140, 210],
+      [95, 200, 295, 170, 255], [120, 230, 340, 200, 295], [150, 270, 390, 235, 335], [185, 310, 440, 270, 385]]
+  };
+  function ampCol(ph, lay) { return (ph === '3' ? 3 : 1) + (lay === 'ground' ? 1 : 0); }
+  function fillSections() {
+    const mat = segVal('br-mat'), prev = $('br-s').value;
+    $('br-s').innerHTML = AMP[mat].map((r) => '<option value="' + r[0] + '">' + fmt(r[0]) + '</option>').join('');
+    $('br-s').value = AMP[mat].some((r) => String(r[0]) === prev) ? prev : '6';
+  }
+  function breaker() {
+    const ph = segVal('br-ph'), load = $('br-load').value, mat = segVal('br-mat'), lay = segVal('br-lay');
+    const isMotor = load === 'motor';
+    $('br-motor').hidden = !isMotor;
+    const P = num('br-p'), U = num('br-u'), cos = num('br-cos');
+    const eta = isMotor ? num('br-eta') / 100 : 1, kp = isMotor ? num('br-kp') : 1;
+    if (!(P > 0 && U > 0 && cos > 0 && cos <= 1 && eta > 0 && eta <= 1 && kp >= 1)) return renderEmpty('br-out', 'Заполните поля: P и U больше 0, cos φ от 0 до 1, КПД до 100%, кратность пуска не меньше 1.');
+    const k = ph === '3' ? SQ3 : 1;
+    const Ir = (P * 1000) / (k * U * cos * eta);
+    const Ip = Ir * kp;
+    const In = BREAKERS.find((b) => b >= Ir);
+    if (In === undefined) return renderEmpty('br-out', 'Ток больше 630 А. Нужен силовой автомат с регулируемыми уставками.');
+
+    // Характеристика: по типу нагрузки, для двигателя — чтобы пуск не вызывал отсечку
+    let ch, chNote;
+    if (load === 'light') { ch = 'B'; chNote = 'B — для освещения и длинных линий: срабатывает при меньшем токе КЗ.'; }
+    else if (load === 'gen') { ch = 'C'; chNote = 'C — для бытовой и общей нагрузки.'; }
+    else {
+      ch = Ip < CHAR.C[0] * In ? 'C' : Ip < CHAR.D[0] * In ? 'D' : null;
+      chNote = ch ? 'Пусковой ток ' + fmt(Ip, 0) + ' А меньше нижней границы отсечки ' + ch + ' (' + CHAR[ch][0] + '·In = ' + (CHAR[ch][0] * In) + ' А).'
+        : 'Пусковой ток выше отсечки даже для D. Возьмите автомат на ступень больше или выключатель с регулируемой отсечкой.';
+    }
+
+    const col = ampCol(ph, lay);
+    const S = Number($('br-s').value);
+    const row = AMP[mat].find((r) => r[0] === S);
+    const Iz = row[col];
+    const ok = In <= Iz;
+    const need = AMP[mat].find((r) => r[col] >= In);
+    const notes = [{ text: chNote, bad: !ch }];
+    if (ok) notes.push({ text: 'Кабель ' + fmt(S) + ' мм² защищён: In = ' + In + ' А ≤ Iдоп = ' + Iz + ' А.' });
+    else notes.push({ bad: true, text: 'Кабель ' + fmt(S) + ' мм² перегреется: Iдоп = ' + Iz + ' А меньше номинала автомата ' + In + ' А. ' + (need ? 'Нужно сечение не меньше ' + fmt(need[0]) + ' мм².' : 'Подходящего сечения в таблице нет.') });
+    notes.push({ text: 'Проверьте, что автомат отключит КЗ в конце линии: вкладка «Токи КЗ».' });
+
+    const rows = [
+      ['Расчётный ток Iр', fmt(Ir, 1), 'А'],
+      ['Допустимый ток кабеля', Iz + '', 'А'],
+      ['Мгновенное срабатывание', CHAR[ch || 'D'][0] * In + '–' + CHAR[ch || 'D'][1] * In, 'А']
+    ];
+    if (isMotor) rows.splice(1, 0, ['Пусковой ток Iп', fmt(Ip, 0), 'А']);
+    render('br-out', {
+      main: { label: 'Автоматический выключатель', value: (ch || 'D') + In, unit: ph === '3' ? '3P' : '1P' },
+      rows, notes,
+      formula: 'Iр ≤ In ≤ Iдоп\nIр = P / (' + (ph === '3' ? '√3·' : '') + 'U · cos φ' + (isMotor ? ' · η' : '') + ')'
+    });
+    // Передать номинал и характеристику во вкладку КЗ
+    $('sc-in').value = String(In);
+    setSeg('sc-ch', ch || 'D');
+    sc();
+  }
+  function setSeg(id, v) { $(id).querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v ? 'true' : 'false')); }
+  seg('br-ph', (v) => { $('br-u').value = v === '3' ? '400' : '230'; breaker(); });
+  seg('br-mat', () => { fillSections(); breaker(); });
+  seg('br-lay', breaker);
+  ['br-load', 'br-s'].forEach((id) => $(id).addEventListener('change', breaker));
+  ['br-p', 'br-u', 'br-cos', 'br-eta', 'br-kp'].forEach((id) => $(id).addEventListener('input', breaker));
+  $('br-load').addEventListener('change', () => {
+    const l = $('br-load').value;
+    if (l === 'light') $('br-cos').value = '0,95';
+    else if (l === 'gen') $('br-cos').value = '0,9';
+    else $('br-cos').value = '0,86';
+    breaker();
+  });
+
+  // ---------- Выбор УЗО ----------
+  const RCD_IN = [16, 25, 32, 40, 63, 80, 100, 125];
+  const PURPOSE = {
+    sock: { d: 30, why: '30 мА — защита людей от прямого прикосновения для розеточных групп (ПУЭ п. 7.1.79).' },
+    bath: { d: 10, why: '10 мА — для ванных и душевых. Если линия отдельная, допускается 30 мА (ПУЭ п. 7.1.85).' },
+    out: { d: 30, why: '30 мА — для наружных розеток и помещений с повышенной опасностью.' },
+    fire: { d: 300, why: '300 мА, селективное (S) — защита от пожара на вводе. В деревянных домах часто ставят 100 мА.' }
+  };
+  const RTYPE = {
+    res: ['A', 'Тип A подходит для любой бытовой нагрузки. Тип AC допустим только для чисто активной нагрузки.'],
+    el: ['A', 'Тип A — импульсные блоки питания и выпрямители дают пульсирующую утечку, которую тип AC может не заметить.'],
+    fc1: ['F', 'Тип F — для однофазных частотных преобразователей и инверторных двигателей.'],
+    fc3: ['B', 'Тип B — для гладкой постоянной утечки. Для зарядки электромобиля допустим тип A с модулем 6 мА DC (RDC-DD).']
+  };
+  $('rc-br').innerHTML = BREAKERS.filter((b) => b <= 125).map((b) => '<option value="' + b + '">' + b + '</option>').join('');
+  $('rc-br').value = '16';
+  function rcd() {
+    const ph = segVal('rc-ph'), pur = PURPOSE[$('rc-pur').value], isFire = $('rc-pur').value === 'fire';
+    const [type, typeWhy] = RTYPE[$('rc-load').value];
+    const Ib = Number($('rc-br').value), Il = num('rc-il'), L = num('rc-l');
+    if (!(Il >= 0 && L >= 0)) return renderEmpty('rc-out', 'Введите ток нагрузки и длину линии.');
+    const d = pur.d;
+    const In = RCD_IN.find((x) => x >= Ib);
+    const poles = ph === '3' ? '4P' : '2P';
+    const leak = 0.4 * Il + 0.01 * L * (ph === '3' ? 3 : 1);
+    const lim = d / 3;
+    const notes = [{ text: pur.why }, { text: typeWhy }];
+    if (Il > Ib) notes.push({ bad: true, text: 'Ток нагрузки больше номинала автомата — сначала подберите автомат.' });
+    if (leak > lim) notes.push({ bad: true, text: 'Утечка ' + fmt(leak, 1) + ' мА больше трети уставки (' + fmt(lim, 1) + ' мА): УЗО будет ложно срабатывать. Разделите нагрузку на несколько линий со своими УЗО.' });
+    else notes.push({ text: 'Утечка ' + fmt(leak, 1) + ' мА в пределах нормы (не больше ' + fmt(lim, 1) + ' мА).' });
+    if (isFire) notes.push({ text: 'Уставка нижестоящих УЗО должна быть минимум в 3 раза меньше, а их тип — не «сильнее» вводного: тип A на вводе может не сработать при утечке от устройств, которым нужен тип B.' });
+    else notes.push({ text: 'Номинал УЗО — не меньше номинала автомата перед ним: УЗО не защищает себя от перегрузки.' });
+    const rows = [
+      ['Уставка IΔn', String(d), 'мА'],
+      ['Номинальный ток In', In ? String(In) : '> 125', 'А'],
+      ['Тип по форме тока', type + (isFire ? ', S (селективное)' : ''), ''],
+      ['Полюсов', poles, ''],
+      ['Оценка утечки', fmt(leak, 1), 'мА']
+    ];
+    if (!isFire && d <= 30 && Ib <= 63) rows.push(['Вместо УЗО + автомата', 'дифавтомат C' + Ib + ' ' + d + ' мА', '']);
+    render('rc-out', {
+      main: { label: 'УЗО', value: In ? poles + ' ' + In + ' А' : 'нет', unit: d + ' мА, тип ' + type + (isFire ? ' S' : '') },
+      rows, notes,
+      formula: 'Iут = 0,4 мА/А · Iнагр + 0,01 мА/м · L' + (ph === '3' ? ' · 3' : '') + '\nIут ≤ IΔn / 3,  In(УЗО) ≥ In(автомата)'
+    });
+  }
+  seg('rc-ph', rcd);
+  ['rc-pur', 'rc-load', 'rc-br'].forEach((id) => $(id).addEventListener('change', rcd));
+  ['rc-il', 'rc-l'].forEach((id) => $(id).addEventListener('input', rcd));
+  $('rc-pur').addEventListener('change', () => {
+    if ($('rc-pur').value === 'fire') { $('rc-br').value = '63'; $('rc-il').value = '40'; $('rc-l').value = '300'; }
+    rcd();
+  });
+
+  // ---------- Токи КЗ ----------
+  // Sт, кВА: [Zт/3 для Y/Yн, Zт/3 для Δ/Yн] в Омах (сторона 0,4 кВ), uk %
+  const TRANS = [[25, 1.04, 0.3, 4.5], [40, 0.65, 0.19, 4.5], [63, 0.413, 0.12, 4.5], [100, 0.26, 0.075, 4.5],
+    [160, 0.162, 0.047, 4.5], [250, 0.104, 0.03, 4.5], [400, 0.065, 0.019, 4.5], [630, 0.043, 0.014, 5.5], [1000, 0.027, 0.009, 5.5],
+    [1600, null, 0.006, 6], [2500, null, 0.0038, 6]];
+  $('sc-st').innerHTML = TRANS.map((t) => '<option value="' + t[0] + '">' + t[0] + '</option>').join('');
+  $('sc-st').value = '250';
+  $('sc-in').innerHTML = BREAKERS.map((b) => '<option value="' + b + '">' + b + '</option>').join('');
+  $('sc-in').value = '63';
+  function sc() {
+    const st = TRANS.find((t) => String(t[0]) === $('sc-st').value);
+    const yBtn = $('sc-sch').querySelector('[data-v="y"]');
+    yBtn.disabled = st[1] === null;
+    if (st[1] === null && segVal('sc-sch') === 'y') setSeg('sc-sch', 'd');
+    const sch = segVal('sc-sch'), mat = segVal('sc-mat'), ch = segVal('sc-ch');
+    const Skz = num('sc-skz');
+    const Zs = Skz > 0 ? 0.4 * 0.4 / Skz : 0; // сопротивление сети 10 кВ, приведённое к 0,4 кВ, Ом
+    const L = num('sc-l'), Sf = num('sc-sf'), Sn = num('sc-sn'), Rk = num('sc-rk') / 1000, In = Number($('sc-in').value);
+    if (!(L >= 0 && Sf > 0 && Sn > 0 && Rk >= 0)) return renderEmpty('sc-out', 'Заполните длину, сечения и сопротивление контактов.');
+    const Uf = 230, rho = RHO[mat], x0 = 0.00008; // Ом/м на жилу
+    const Zt3 = sch === 'y' ? st[1] : st[2];
+    // Однофазное КЗ: петля фаза–ноль
+    const Rp = rho * L * (1 / Sf + 1 / Sn) + Rk, Xp = 2 * x0 * L;
+    const Zp = Math.hypot(Rp, Xp);
+    const I1 = Uf / (Zt3 + 2 * Zs / 3 + Zp);
+    // Трёхфазное КЗ: сопротивление прямой последовательности
+    const Zt1 = (st[3] / 100) * 400 * 400 / (st[0] * 1000);
+    const I3end = Uf / Math.hypot(rho * L / Sf + Rk, Zs + Zt1 + x0 * L);
+    const I3bus = Uf / (Zs + Zt1);
+    const [kMin, kMax] = CHAR[ch];
+    const need = kMax * In;
+    const ok = I1 >= need;
+    const Lmax = (() => { // предельная длина, при которой автомат ещё сработает мгновенно
+      const Zlim = Uf / need - Zt3 - 2 * Zs / 3;
+      if (Zlim <= Rk) return 0;
+      const a = rho * (1 / Sf + 1 / Sn), b = 2 * x0; // Zp(L) = √((aL+Rk)² + (bL)²)
+      let lo = 0, hi = 1e5;
+      for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; Math.hypot(a * m + Rk, b * m) < Zlim ? lo = m : hi = m; }
+      return lo;
+    })();
+    const notes = ok
+      ? [{ text: 'Автомат ' + ch + In + ' отключит однофазное КЗ мгновенно: ' + fmt(I1, 0) + ' А ≥ ' + kMax + '·In = ' + need + ' А.' }]
+      : [{ bad: true, text: 'Автомат ' + ch + In + ' может не сработать мгновенно: нужно ≥ ' + need + ' А. Уменьшите номинал, возьмите характеристику ' + (ch === 'B' ? 'с регулируемой отсечкой' : 'B или C') + ', увеличьте сечение или поставьте УЗО/дифавтомат.' }];
+    render('sc-out', {
+      main: { label: 'Однофазное КЗ в конце линии', value: fmt(I1, 0), unit: 'А' },
+      rows: [
+        ['Трёхфазное КЗ в конце линии', fmt(I3end, 0), 'А'],
+        ['Трёхфазное КЗ на шинах 0,4 кВ', fmt(I3bus / 1000, 2), 'кА'],
+        ['Zт/3 трансформатора', fmt(Zt3 * 1000, 1), 'мОм'],
+        ['Сопротивление сети 10 кВ', fmt(Zs * 1000, 2), 'мОм'],
+        ['Петля фаза–ноль Zп', fmt(Zp * 1000, 1), 'мОм'],
+        ['Порог мгновенного срабатывания', need + '', 'А'],
+        ['Предельная длина линии', fmt(Lmax, 0), 'м']
+      ],
+      notes: notes.concat([{ text: 'Отключающая способность автомата должна быть не меньше ' + fmt(I3bus / 1000, 1) + ' кА (КЗ у щита).' }]),
+      formula: 'I(1) = Uф / (Zт/3 + 2Zс/3 + Zп)\nZп = √(Rп² + Xп²),  Rп = ρ·L·(1/Sф + 1/Sн) + Rк\nI(3) = Uф / (Zс + Zт),  Zт = uk·U² / Sт,  Zс = U² / Sкз'
+    });
+  }
+  seg('sc-sch', sc); seg('sc-mat', sc); seg('sc-ch', sc);
+  ['sc-st', 'sc-in'].forEach((id) => $(id).addEventListener('change', sc));
+  ['sc-l', 'sc-sf', 'sc-sn', 'sc-rk', 'sc-skz'].forEach((id) => $(id).addEventListener('input', sc));
+
+  // ---------- Компенсация ----------
+  function comp() {
+    const P = num('cq-p'), c1 = num('cq-c1'), c2 = num('cq-c2'), U = num('cq-u');
+    if (!(P > 0 && c1 > 0 && c1 <= 1 && c2 > 0 && c2 <= 1)) return renderEmpty('cq-out', 'Введите P > 0 и значения cos φ от 0 до 1.');
+    if (c2 <= c1) return renderEmpty('cq-out', 'Целевой cos φ должен быть больше исходного.');
+    const tg = (c) => Math.sqrt(1 - c * c) / c;
+    const Qc = P * (tg(c1) - tg(c2));
+    const S1 = P / c1, S2 = P / c2;
+    const rows = [
+      ['tg φ₁ → tg φ₂', fmt(tg(c1), 3) + ' → ' + fmt(tg(c2), 3), ''],
+      ['Q до компенсации', fmt(P * tg(c1), 1), 'квар'],
+      ['Q после', fmt(P * tg(c2), 1), 'квар'],
+      ['Полная мощность S', fmt(S1, 1) + ' → ' + fmt(S2, 1), 'кВА']
+    ];
+    if (U > 0) rows.push(['Ток в линии', fmt(S1 * 1000 / (SQ3 * U), 1) + ' → ' + fmt(S2 * 1000 / (SQ3 * U), 1), 'А']);
+    rows.push(['Снижение тока и S', fmt((1 - c1 / c2) * 100, 1), '%']);
+    render('cq-out', {
+      main: { label: 'Мощность УКРМ', value: fmt(Qc, 1), unit: 'квар' },
+      rows,
+      notes: [{ text: 'Подбирайте установку ближайшей большей ступени по каталогу производителя.' }],
+      formula: 'Qк = P · (tg φ₁ − tg φ₂)\ntg φ = √(1 − cos²φ) / cos φ'
+    });
+  }
+  ['cq-p', 'cq-c1', 'cq-c2', 'cq-u'].forEach((id) => $(id).addEventListener('input', comp));
+
+  // ---------- Стоимость ----------
+  function cost() {
+    const P = num('co-p'), kz = num('co-k') / 100, h = num('co-h'), d = num('co-d'), t = num('co-t');
+    if (!(P >= 0 && kz >= 0 && h >= 0 && h <= 24 && d >= 0 && t >= 0)) return renderEmpty('co-out', 'Проверьте поля: часы — от 0 до 24, остальное — не меньше 0.');
+    const day = P * kz * h, total = day * d;
+    render('co-out', {
+      main: { label: 'Стоимость за ' + fmt(d, 0) + ' дн.', value: fmt(total * t, 2), unit: '' },
+      rows: [
+        ['Расход за период', fmt(total, 1), 'кВт·ч'],
+        ['Расход в сутки', fmt(day, 2), 'кВт·ч'],
+        ['Стоимость в сутки', fmt(day * t, 2), ''],
+        ['Расход за год (365 дн.)', fmt(day * 365, 0), 'кВт·ч'],
+        ['Стоимость за год', fmt(day * 365 * t, 0), '']
+      ],
+      formula: 'W = P · Kз · t\nСтоимость = W · тариф'
+    });
+  }
+  ['co-p', 'co-k', 'co-h', 'co-d', 'co-t'].forEach((id) => $(id).addEventListener('input', cost));
+
+  // ---------- Вкладки ----------
+  const TABS = ['convert', 'power', 'ohm', 'cable', 'breaker', 'rcd', 'sc', 'comp', 'cost'];
+  function show() {
+    const name = (location.hash || '').slice(1);
+    const cur = TABS.includes(name) ? name : 'convert';
+    TABS.forEach((t) => {
+      $('tab-' + t).hidden = t !== cur;
+      document.querySelector('[data-tab="' + t + '"]').setAttribute('aria-selected', t === cur ? 'true' : 'false');
+    });
+    const active = document.querySelector('[data-tab="' + cur + '"]');
+    if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+  window.addEventListener('hashchange', () => { show(); window.scrollTo(0, 0); });
+
+  fillSections(); fillCbSec();
+  convert(); power(); ohm(); cable(); sc(); breaker(); rcd(); comp(); cost(); show();
+})();
+</script>
+</body>
+</html>
