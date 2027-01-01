@@ -14,6 +14,8 @@ KEY_ALIAS="${KEY_ALIAS:-energetik}"
 VERSION_CODE="${VERSION_CODE:-1}"
 VERSION_NAME="${VERSION_NAME:-1.0}"
 OUT=build-manual
+# Версия для компьютера: тот же файл, открывается в любом браузере
+cp app/src/main/assets/index.html download/EnergetikPRO.html
 rm -rf "./$OUT"
 mkdir -p "$OUT/res" "$OUT/classes" "$OUT/dex" "$OUT/gen"
 

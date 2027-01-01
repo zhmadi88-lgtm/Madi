@@ -61,6 +61,7 @@ nav.tabs-scroll::-webkit-scrollbar { display: none; }
   white-space: nowrap;
 }
 .tabs a[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+@media (min-width: 900px) and (hover: hover) { .tabs { flex-wrap: wrap; min-width: 0; } }
 .tabs a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
@@ -192,7 +193,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68
   <section class="panel" id="tab-loads" role="tabpanel" hidden>
     <div class="inputs">
       <h2>Расчёт нагрузок линии</h2>
-      <p class="lead">Внесите оборудование, которое питается от одной линии. Приложение посчитает общий ток, подберёт кабель, вводной автомат и автоматы на каждый двигатель. Список сохраняется в телефоне.</p>
+      <p class="lead">Внесите оборудование, которое питается от одной линии. Приложение посчитает общий ток, подберёт кабель, вводной автомат и автоматы на каждый двигатель. Список сохраняется на этом устройстве.</p>
       <div class="row">
         <div class="field"><label for="ld-u">Напряжение, В</label><input id="ld-u" type="text" inputmode="decimal" value="400"></div>
         <div class="field"><label for="ld-kc">Коэф. спроса Kс</label><input id="ld-kc" type="text" inputmode="decimal" value="0,8"></div>
@@ -257,7 +258,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68
         <button type="button" class="btn ghost" id="lg-pdf-one">PDF: выбранное оборудование</button>
         <button type="button" class="btn ghost" id="lg-pdf-all">PDF: всё оборудование</button>
       </div>
-      <p class="lead" id="lg-msg">Записи хранятся только в этом телефоне.</p>
+      <p class="lead" id="lg-msg">Записи хранятся только на этом устройстве.</p>
     </div>
     <div class="meter" aria-live="polite" id="lg-out"></div>
   </section>

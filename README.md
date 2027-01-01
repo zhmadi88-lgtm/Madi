@@ -13,6 +13,7 @@
 - `app/src/main/assets/index.html` — всё приложение: интерфейс и расчёты (HTML + JavaScript). Его можно открыть и в обычном браузере.
 - `app/src/main/java/ru/energetik/pro/MainActivity.java` — Android-оболочка (WebView), которая показывает `index.html`.
 - `app/src/main/res/` — иконка и темы.
+- `download/EnergetikPRO.html` — версия для компьютера: открыть двойным щелчком в браузере (Chrome, Edge, Firefox). Обновляется при сборке APK.
 - `build-apk.sh` — сборка APK инструментами Android SDK без Gradle.
 - `build.gradle`, `settings.gradle`, `app/build.gradle` — проект для обычной сборки через Gradle / Android Studio.
 
