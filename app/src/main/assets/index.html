@@ -127,6 +127,21 @@ input[aria-invalid="true"] { border-color: var(--warn); }
 .btn.ghost { border-color: var(--line); background: transparent; color: var(--muted); }
 .btn-x { font: inherit; width: 38px; height: 38px; flex: none; border-radius: 7px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; font-size: 1.1rem; }
 .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Спросить ИИ */
+textarea { font: inherit; font-size: 16px; width: 100%; min-height: 96px; resize: vertical; padding: 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); box-sizing: border-box; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { font: inherit; font-size: 0.82rem; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; text-align: left; }
+.chat { display: grid; gap: 12px; }
+.msg { padding: 10px 12px; border-radius: 8px; font-size: 0.93rem; line-height: 1.5; overflow-wrap: anywhere; }
+.msg.u { background: rgba(245,177,42,0.14); color: var(--meter-fg); justify-self: end; max-width: 92%; white-space: pre-wrap; }
+.msg.a { border: 1px solid var(--meter-line); color: #E6EBF0; }
+.msg.a p { margin: 0 0 8px; } .msg.a p:last-child { margin-bottom: 0; }
+.msg.a ul, .msg.a ol { margin: 0 0 8px; padding-left: 20px; }
+.msg.a code { font-family: var(--font-mono); font-size: 0.88em; }
+.msg.err { border: 1px solid #FF8A80; color: #FFB4AB; }
+.msg .who { display: block; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--meter-dim); margin-bottom: 4px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 0.9rem; }
+.check input { width: 20px; height: 20px; }
 .demo { border: 1px dashed var(--accent); border-radius: 8px; padding: 10px 12px; font-size: 0.88rem; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .chip { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
 .chip.ok { background: #1E4D2B; color: #9BE3AE; }
@@ -177,6 +192,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68
     <div class="tabs" role="tablist">
       <a href="#loads" role="tab" data-tab="loads">Нагрузки</a>
       <a href="#log" role="tab" data-tab="log">Журнал замеров</a>
+      <a href="#ai" role="tab" data-tab="ai">Спросить ИИ</a>
       <a href="#convert" role="tab" data-tab="convert">Конвертер</a>
       <a href="#power" role="tab" data-tab="power">Мощность и ток</a>
       <a href="#ohm" role="tab" data-tab="ohm">Закон Ома</a>
@@ -261,6 +277,38 @@ footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68
       <p class="lead" id="lg-msg">Записи хранятся только на этом устройстве.</p>
     </div>
     <div class="meter" aria-live="polite" id="lg-out"></div>
+  </section>
+
+  <!-- Спросить ИИ -->
+  <section class="panel" id="tab-ai" role="tabpanel" hidden>
+    <div class="inputs">
+      <h2>Спросить ИИ</h2>
+      <p class="lead">Задайте вопрос по электрике: выбор кабеля, защиты, неисправности двигателей, расчёты, нормы ПУЭ. Отвечает Claude. Нужен интернет.</p>
+      <details id="ai-set">
+        <summary>Настройки ИИ</summary>
+        <div class="field" style="margin-top:10px"><label for="ai-key">Ключ API Anthropic</label>
+          <input id="ai-key" type="password" autocomplete="off" spellcheck="false" style="font-family:var(--font-mono)" placeholder="sk-ant-..."></div>
+        <div class="field"><label for="ai-model">Модель</label>
+          <select id="ai-model">
+            <option value="claude-opus-5-6">Claude Opus 5.6 — самые точные ответы</option>
+            <option value="claude-sonnet-5-6">Claude Sonnet 5.6 — быстрее и дешевле</option>
+            <option value="claude-haiku-5-5">Claude Haiku 5.5 — самая дешёвая</option>
+          </select></div>
+        <div class="btns"><button type="button" class="btn" id="ai-save">Сохранить</button><button type="button" class="btn ghost" id="ai-forget">Удалить ключ</button></div>
+        <p class="lead">Ключ берётся на console.anthropic.com (раздел API Keys), запросы оплачиваются там же. Ключ хранится только на этом устройстве и отправляется только на api.anthropic.com.</p>
+      </details>
+      <div class="chips" id="ai-chips">
+        <button type="button">Почему на кольцах ротора 100 В при закороченном роторе?</button>
+        <button type="button">Как проверить изоляцию двигателя 6 кВ мегаомметром?</button>
+        <button type="button">Двигатель греется, ток в норме — какие причины?</button>
+        <button type="button">Как выбрать уставки частотника для конвейера?</button>
+      </div>
+      <div class="field"><label for="ai-q">Вопрос</label><textarea id="ai-q" placeholder="Например: какой кабель нужен на двигатель 55 кВт, 400 В, длина 80 м?"></textarea></div>
+      <label class="check"><input type="checkbox" id="ai-ctx"> Приложить журнал замеров выбранного оборудования</label>
+      <div class="btns"><button type="button" class="btn" id="ai-send">Отправить</button><button type="button" class="btn ghost" id="ai-new">Новый диалог</button></div>
+      <p class="lead" id="ai-msg">ИИ может ошибаться. Важные решения проверяйте по ПУЭ и документации оборудования.</p>
+    </div>
+    <div class="meter" aria-live="polite" id="ai-out"></div>
   </section>
 
   <!-- Конвертер -->
@@ -1370,8 +1418,126 @@ footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68
   $('lg-pdf-one').addEventListener('click', () => exportPdf(false));
   $('lg-pdf-all').addEventListener('click', () => exportPdf(true));
 
+  // ---------- Спросить ИИ (Claude API) ----------
+  // Без сборщика и пакетов: страница — один HTML-файл внутри APK, поэтому запрос идёт через fetch.
+  const LS_AI = 'ep.ai.v1', LS_AI_CHAT = 'ep.ai.chat.v1';
+  const AI_SYSTEM = 'Ты — помощник инженера-энергетика и электрика на горнодобывающем предприятии и дробильно-сортировочном комплексе в Казахстане. ' +
+    'Отвечай по-русски, если пользователь не пишет на другом языке. Пиши кратко и по делу, как опытный главный энергетик коллеге: сначала прямой ответ, затем расчёт или шаги проверки. ' +
+    'Опирайся на ПУЭ (ПУЭ РК), ПТЭЭП, ГОСТ и IEC; называй нормы, когда уверен, и говори прямо, если не уверен. Показывай формулы и подставленные числа. ' +
+    'Всегда напоминай о мерах безопасности при работах под напряжением и на высоковольтном оборудовании (наряд-допуск, снятие напряжения, проверка отсутствия, заземление). ' +
+    'Форматирование простое: абзацы, списки через «- », выделение **жирным**. Без таблиц и заголовков.';
+  let aiCfg = lsGet(LS_AI, { key: '', model: 'claude-opus-5-6' });
+  let aiChat = lsGet(LS_AI_CHAT, []); // сообщения API в том виде, как они ушли и пришли
+  let aiBusy = false;
+
+  function mdLite(t) {
+    const lines = esc(t).split('\n'); let h = '', list = '';
+    const inl = (x) => x.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+    const close = () => { if (list) { h += '</' + list + '>'; list = ''; } };
+    let para = [];
+    const flush = () => { if (para.length) { h += '<p>' + para.map(inl).join('<br>') + '</p>'; para = []; } };
+    lines.forEach((ln) => {
+      const ul = ln.match(/^\s*[-•*]\s+(.*)/), ol = ln.match(/^\s*\d+[.)]\s+(.*)/);
+      if (ul || ol) { flush(); const tp = ul ? 'ul' : 'ol'; if (list !== tp) { close(); h += '<' + tp + '>'; list = tp; } h += '<li>' + inl((ul || ol)[1]) + '</li>'; }
+      else if (!ln.trim()) { flush(); close(); }
+      else { close(); para.push(ln.replace(/^#+\s*/, '')); }
+    });
+    flush(); close(); return h;
+  }
+  const blocksText = (c) => typeof c === 'string' ? c : c.filter((b) => b.type === 'text').map((b) => b.text).join('');
+  function aiRender(streamText) {
+    let h = '<span class="cap">Диалог</span><div class="chat">';
+    if (!aiChat.length && streamText === undefined) h += '<p class="note">' + (aiCfg.key ? 'Задайте вопрос слева.' : 'Откройте «Настройки ИИ» и вставьте ключ API, затем задайте вопрос.') + '</p>';
+    aiChat.forEach((m) => {
+      if (m.role === 'user') h += '<div class="msg u">' + esc(m.shown || blocksText(m.content)) + '</div>';
+      else h += '<div class="msg a"><span class="who">ИИ</span>' + mdLite(blocksText(m.content)) + '</div>';
+    });
+    if (streamText !== undefined) h += '<div class="msg a"><span class="who">ИИ · печатает…</span>' + (streamText ? mdLite(streamText) : '…') + '</div>';
+    $('ai-out').innerHTML = h + '</div>';
+  }
+  function aiError(text) { $('ai-out').querySelector('.chat').insertAdjacentHTML('beforeend', '<div class="msg err">' + esc(text) + '</div>'); }
+  function logContext() {
+    const eq = log.eq.find((e) => e.id === curEq); if (!eq) return '';
+    const ms = log.m.filter((m) => m.eq === eq.id).sort((a, b) => a.d < b.d ? -1 : 1).slice(-30);
+    return '\n\nДанные из журнала замеров. Оборудование: ' + eq.n + ', номинальный ток ' + eq.inom + ' А.\n' +
+      ms.map((m) => m.d + ': ' + m.i + ' А' + (isFinite(m.t) ? ', ' + m.t + ' °C' : '') + (m.note ? ', ' + m.note : '')).join('\n');
+  }
+  async function aiSend(qText) {
+    const q = (qText || $('ai-q').value).trim();
+    if (aiBusy || !q) return;
+    if (!aiCfg.key) { $('ai-set').open = true; $('ai-msg').textContent = 'Сначала вставьте ключ API в настройках.'; return; }
+    const ctx = $('ai-ctx').checked ? logContext() : '';
+    aiChat.push({ role: 'user', content: [{ type: 'text', text: q + ctx }], shown: q + (ctx ? '\n[приложен журнал замеров]' : '') });
+    $('ai-q').value = ''; $('ai-ctx').checked = false;
+    aiBusy = true; $('ai-send').disabled = true; $('ai-msg').textContent = 'Отправлено, ждём ответ…';
+    aiRender('');
+    if (window.innerWidth < 900) $('ai-out').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const body = {
+      model: aiCfg.model, max_tokens: 16000, stream: true, system: AI_SYSTEM,
+      output_config: { effort: 'medium' },
+      messages: aiChat.map((m) => ({ role: m.role, content: m.content }))
+    };
+    const headers = {
+      'content-type': 'application/json', 'x-api-key': aiCfg.key, 'anthropic-version': '2026-10-21',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    };
+    if (aiCfg.model !== 'claude-haiku-5-5') { body.fallbacks = 'default'; headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }
+    const blocks = []; let stop = null, text = '';
+    try {
+      const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers, body: JSON.stringify(body) });
+      if (!r.ok) {
+        let msg = ''; try { msg = (await r.json()).error.message; } catch (e) { /* не JSON */ }
+        throw new Error(r.status === 401 ? 'Ключ API не подходит. Проверьте его в настройках.' :
+          r.status === 429 ? 'Слишком много запросов или закончился лимит. Подождите минуту.' :
+          r.status === 529 || r.status === 503 ? 'Сервис ИИ перегружен. Попробуйте чуть позже.' :
+          r.status === 400 && /credit|balance/i.test(msg) ? 'На счёте API закончились деньги. Пополните баланс на console.anthropic.com.' :
+          'Ошибка ' + r.status + (msg ? ': ' + msg : ''));
+      }
+      const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+      for (;;) {
+        const { value, done } = await rd.read(); if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n\n')) >= 0) {
+          const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+          const line = chunk.split('\n').find((l) => l.startsWith('data:')); if (!line) continue;
+          let ev; try { ev = JSON.parse(line.slice(5)); } catch (e) { continue; }
+          if (ev.type === 'content_block_start') blocks[ev.index] = ev.content_block;
+          else if (ev.type === 'content_block_delta') {
+            const b = blocks[ev.index], d = ev.delta; if (!b) continue;
+            if (d.type === 'text_delta') { b.text = (b.text || '') + d.text; text += d.text; aiRender(text); }
+            else if (d.type === 'thinking_delta') b.thinking = (b.thinking || '') + d.thinking;
+            else if (d.type === 'signature_delta') b.signature = (b.signature || '') + d.signature;
+          } else if (ev.type === 'message_delta' && ev.delta) stop = ev.delta.stop_reason || stop;
+          else if (ev.type === 'error') throw new Error(ev.error && ev.error.message ? ev.error.message : 'Ошибка сервиса ИИ');
+        }
+      }
+      if (stop === 'refusal') throw new Error('ИИ отказался отвечать на этот вопрос. Переформулируйте его.');
+      // Ответ сохраняется целиком, как пришёл, чтобы история диалога отправлялась без изменений
+      aiChat.push({ role: 'assistant', content: blocks.filter(Boolean) });
+      if (stop === 'max_tokens') $('ai-msg').textContent = 'Ответ обрезан по длине. Напишите «продолжи».';
+      else $('ai-msg').textContent = 'ИИ может ошибаться. Важные решения проверяйте по ПУЭ и документации оборудования.';
+      lsSet(LS_AI_CHAT, aiChat); aiRender();
+    } catch (e) {
+      aiChat.pop(); // неотвеченный вопрос убираем из истории, чтобы диалог оставался целым
+      aiRender(); aiError(e instanceof TypeError ? 'Нет связи с сервером ИИ. Проверьте интернет.' : e.message);
+      $('ai-q').value = q; $('ai-msg').textContent = 'Вопрос вернул в поле ввода, можно отправить снова.';
+    } finally { aiBusy = false; $('ai-send').disabled = false; }
+  }
+  $('ai-key').value = aiCfg.key; $('ai-model').value = aiCfg.model;
+  $('ai-set').open = !aiCfg.key;
+  $('ai-save').addEventListener('click', () => {
+    aiCfg = { key: $('ai-key').value.trim(), model: $('ai-model').value }; lsSet(LS_AI, aiCfg);
+    $('ai-msg').textContent = aiCfg.key ? 'Сохранено.' : 'Ключ не указан.'; if (aiCfg.key) $('ai-set').open = false; aiRender();
+  });
+  $('ai-forget').addEventListener('click', () => { aiCfg.key = ''; $('ai-key').value = ''; lsSet(LS_AI, aiCfg); $('ai-msg').textContent = 'Ключ удалён с устройства.'; aiRender(); });
+  $('ai-send').addEventListener('click', () => aiSend());
+  $('ai-q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) aiSend(); });
+  $('ai-new').addEventListener('click', () => { if (aiBusy) return; aiChat = []; lsSet(LS_AI_CHAT, aiChat); aiRender(); });
+  $('ai-chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { $('ai-q').value = b.textContent; $('ai-q').focus(); } });
+
   // ---------- Вкладки ----------
-  const TABS = ['loads', 'log', 'convert', 'power', 'ohm', 'cable', 'breaker', 'rcd', 'sc', 'comp', 'cost'];
+  const TABS = ['loads', 'log', 'ai', 'convert', 'power', 'ohm', 'cable', 'breaker', 'rcd', 'sc', 'comp', 'cost'];
   function show() {
     const name = (location.hash || '').slice(1);
     const cur = TABS.includes(name) ? name : 'loads';
@@ -1386,7 +1552,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68
 
   fillSections(); fillCbSec();
   convert(); power(); ohm(); cable(); sc(); breaker(); rcd(); comp(); cost();
-  renderLoads(); loadsCalc(); logFillEq(); logRender(); show();
+  renderLoads(); loadsCalc(); logFillEq(); logRender(); aiRender(); show();
 })();
 </script>
 </body>
