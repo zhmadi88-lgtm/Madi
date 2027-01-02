@@ -143,6 +143,7 @@ textarea { font: inherit; font-size: 16px; width: 100%; min-height: 96px; resize
 .check { display: flex; gap: 8px; align-items: center; font-size: 0.9rem; }
 .check input { width: 20px; height: 20px; }
 .secret { -webkit-text-security: disc; }
+.btn:active { filter: brightness(0.85); transform: translateY(1px); }
 .demo { border: 1px dashed var(--accent); border-radius: 8px; padding: 10px 12px; font-size: 0.88rem; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .chip { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
 .chip.ok { background: #1E4D2B; color: #9BE3AE; }
@@ -297,6 +298,8 @@ footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68
           </select></div>
         <div class="btns"><button type="button" class="btn ghost" id="ai-paste">Вставить ключ</button><button type="button" class="btn ghost" id="ai-show">Показать</button></div>
         <div class="btns"><button type="button" class="btn" id="ai-save">Сохранить</button><button type="button" class="btn ghost" id="ai-forget">Удалить ключ</button></div>
+        <p class="note" id="ai-keymsg" role="status" style="font-weight:600;color:var(--accent)"></p>
+        <p class="lead">Не вставляется? Вставьте ключ в поле «Вопрос» ниже и нажмите «Отправить» — приложение поймёт, что это ключ, и сохранит его.</p>
         <p class="lead">Ключ берётся на console.anthropic.com (раздел API Keys), запросы оплачиваются там же. Ключ хранится только на этом устройстве и отправляется только на api.anthropic.com.</p>
       </details>
       <div class="chips" id="ai-chips">
@@ -1467,6 +1470,10 @@ footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68
   async function aiSend(qText) {
     const q = (qText || $('ai-q').value).trim();
     if (aiBusy || !q) return;
+    if (/^sk-ant-\S+$/.test(q.replace(/\s+/g, ''))) { // ключ вставили в поле вопроса — сохраняем его как ключ
+      $('ai-key').value = q.replace(/\s+/g, ''); $('ai-q').value = ''; $('ai-save').click();
+      $('ai-msg').textContent = 'Это был ключ API — он сохранён в настройках. Теперь задайте вопрос.'; return;
+    }
     if (!aiCfg.key) { $('ai-set').open = true; $('ai-msg').textContent = 'Сначала вставьте ключ API в настройках.'; return; }
     const ctx = $('ai-ctx').checked ? logContext() : '';
     aiChat.push({ role: 'user', content: [{ type: 'text', text: q + ctx }], shown: q + (ctx ? '\n[приложен журнал замеров]' : '') });
@@ -1528,26 +1535,28 @@ footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68
       $('ai-q').value = q; $('ai-msg').textContent = 'Вопрос вернул в поле ввода, можно отправить снова.';
     } finally { aiBusy = false; $('ai-send').disabled = false; }
   }
+  const keyMsg_ = (t) => { $('ai-keymsg').textContent = t; $('ai-msg').textContent = t; };
   $('ai-key').value = aiCfg.key; $('ai-model').value = aiCfg.model;
   $('ai-set').open = !aiCfg.key;
   $('ai-save').addEventListener('click', () => {
     const key = $('ai-key').value.replace(/\s+/g, '');
-    if (key && !/^[\x21-\x7e]+$/.test(key)) { $('ai-msg').textContent = 'В ключе есть русские буквы или другие лишние символы. Скопируйте ключ из Console заново.'; return; }
-    if (key && !key.startsWith('sk-ant-')) { $('ai-msg').textContent = 'Ключ должен начинаться с sk-ant-. Проверьте, что скопировали его целиком.'; return; }
+    if (key && !/^[\x21-\x7e]+$/.test(key)) { keyMsg_('В ключе есть русские буквы или другие лишние символы. Скопируйте ключ из Console заново.'); return; }
+    if (key && !key.startsWith('sk-ant-')) { keyMsg_('Ключ должен начинаться с sk-ant-. Проверьте, что скопировали его целиком.'); return; }
     aiCfg = { key, model: $('ai-model').value }; lsSet(LS_AI, aiCfg); $('ai-key').value = key;
-    $('ai-msg').textContent = aiCfg.key ? 'Сохранено.' : 'Ключ не указан.'; if (aiCfg.key) $('ai-set').open = false; aiRender();
+    keyMsg_(aiCfg.key ? 'Сохранено.' : 'Ключ не указан.'); if (aiCfg.key) $('ai-set').open = false; aiRender();
   });
-  $('ai-forget').addEventListener('click', () => { aiCfg.key = ''; $('ai-key').value = ''; lsSet(LS_AI, aiCfg); $('ai-msg').textContent = 'Ключ удалён с устройства.'; aiRender(); });
+  $('ai-forget').addEventListener('click', () => { aiCfg.key = ''; $('ai-key').value = ''; lsSet(LS_AI, aiCfg); keyMsg_('Ключ удалён с устройства.'); aiRender(); });
   $('ai-paste').addEventListener('click', async () => {
     let t = '';
+    keyMsg_('Читаю буфер обмена… Если браузер спросит разрешение — разрешите.');
     try {
       if (window.Android && window.Android.clipboardText) t = window.Android.clipboardText();
       else if (navigator.clipboard && navigator.clipboard.readText) t = await navigator.clipboard.readText();
     } catch (e) { t = ''; }
     t = (t || '').replace(/\s+/g, '');
-    if (!t) { $('ai-msg').textContent = 'Буфер обмена пуст. Сначала скопируйте ключ (долгое нажатие → «Копировать»).'; return; }
+    if (!t) { keyMsg_('Буфер обмена пуст. Сначала скопируйте ключ (долгое нажатие → «Копировать»).'); return; }
     $('ai-key').value = t;
-    $('ai-msg').textContent = t.startsWith('sk-ant-') ? 'Ключ вставлен. Нажмите «Сохранить».' : 'Вставлено, но это не похоже на ключ (должен начинаться с sk-ant-). Проверьте, что скопировали ключ.';
+    keyMsg_(t.startsWith('sk-ant-') ? 'Ключ вставлен. Нажмите «Сохранить».' : 'Вставлено, но это не похоже на ключ (должен начинаться с sk-ant-). Проверьте, что скопировали ключ.');
   });
   $('ai-show').addEventListener('click', () => {
     const on = $('ai-key').classList.toggle('secret');

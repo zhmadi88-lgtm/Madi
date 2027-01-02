@@ -38,14 +38,26 @@ public class MainActivity extends Activity {
         /** Текст из буфера обмена: в поле пароля клавиатура часто не показывает «Вставить». */
         @JavascriptInterface
         public String clipboardText() {
-            try {
-                ClipData c = clip == null ? null : clip.getPrimaryClip();
-                if (c == null || c.getItemCount() == 0) return "";
-                CharSequence t = c.getItemAt(0).coerceToText(MainActivity.this);
-                return t == null ? "" : t.toString();
-            } catch (Exception e) {
-                return "";
-            }
+            // Буфер читается в главном потоке: так надёжнее на разных версиях Android
+            final String[] out = {""};
+            final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        ClipData c = clip == null ? null : clip.getPrimaryClip();
+                        if (c != null && c.getItemCount() > 0) {
+                            CharSequence t = c.getItemAt(0).coerceToText(MainActivity.this);
+                            if (t != null) out[0] = t.toString();
+                        }
+                    } catch (Exception e) {
+                        out[0] = "";
+                    } finally {
+                        done.countDown();
+                    }
+                }
+            });
+            try { done.await(2, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException e) { /* вернём что есть */ }
+            return out[0];
         }
 
         @JavascriptInterface
