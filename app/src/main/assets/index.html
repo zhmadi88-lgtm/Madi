@@ -296,6 +296,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68
             <option value="claude-sonnet-5-6">Claude Sonnet 5.6 — быстрее и дешевле</option>
             <option value="claude-haiku-5-5">Claude Haiku 5.5 — самая дешёвая</option>
           </select></div>
+        <div class="btns"><button type="button" class="btn" id="ai-file-btn">Загрузить ключ из файла</button><input type="file" id="ai-file" hidden></div>
         <div class="btns"><button type="button" class="btn ghost" id="ai-paste">Вставить ключ</button><button type="button" class="btn ghost" id="ai-show">Показать</button></div>
         <div class="btns"><button type="button" class="btn" id="ai-save">Сохранить</button><button type="button" class="btn ghost" id="ai-forget">Удалить ключ</button></div>
         <p class="note" id="ai-keymsg" role="status" style="font-weight:600;color:var(--accent)"></p>
@@ -659,7 +660,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68
     <div class="meter" aria-live="polite" id="co-out"></div>
   </section>
 
-  <footer>Расчёты справочные. Окончательный выбор кабеля и защиты выполняйте по ПУЭ: сечение проверяется ещё и по допустимому длительному току, условиям прокладки и отключению КЗ.</footer>
+  <footer>Расчёты справочные. Окончательный выбор кабеля и защиты выполняйте по ПУЭ: сечение проверяется ещё и по допустимому длительному току, условиям прокладки и отключению КЗ.<br><span id="app-ver"></span></footer>
 </div>
 <div id="report" aria-hidden="true"></div>
 
@@ -1562,6 +1563,22 @@ footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68
     const on = $('ai-key').classList.toggle('secret');
     $('ai-show').textContent = on ? 'Показать' : 'Скрыть';
   });
+  // Ключ из файла: любой текстовый файл, в котором есть sk-ant-...
+  $('ai-file-btn').addEventListener('click', () => { $('ai-file').value = ''; $('ai-file').click(); });
+  $('ai-file').addEventListener('change', () => {
+    const f = $('ai-file').files[0]; if (!f) return;
+    if (f.size > 1000000) { keyMsg_('Файл слишком большой. Выберите небольшой текстовый файл с ключом.'); return; }
+    const rd = new FileReader();
+    rd.onload = () => {
+      const m = String(rd.result).match(/sk-ant-[A-Za-z0-9_\-]+/);
+      if (!m) { keyMsg_('В файле «' + f.name + '» не нашёл ключа (он начинается с sk-ant-). Выберите другой файл.'); return; }
+      $('ai-key').value = m[0]; $('ai-save').click();
+      keyMsg_('Ключ загружен из файла «' + f.name + '» и сохранён. Теперь задайте вопрос.');
+    };
+    rd.onerror = () => keyMsg_('Не удалось прочитать файл. Попробуйте другой.');
+    rd.readAsText(f);
+  });
+
   // Текст, присланный через «Поделиться» (вызывает Android-оболочка)
   window.receiveSharedText = (t) => {
     const m = String(t).match(/sk-ant-[A-Za-z0-9_\-]+/);
@@ -1595,6 +1612,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68
 
   fillSections(); fillCbSec();
   convert(); power(); ohm(); cable(); sc(); breaker(); rcd(); comp(); cost();
+  $('app-ver').textContent = 'Версия приложения: ' + ((window.Android && window.Android.version && window.Android.version()) || '1.4.5, для компьютера');
   renderLoads(); loadsCalc(); logFillEq(); logRender(); aiRender(); show();
 })();
 </script>
