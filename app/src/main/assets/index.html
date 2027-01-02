@@ -299,7 +299,7 @@ footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68
         <div class="btns"><button type="button" class="btn ghost" id="ai-paste">Вставить ключ</button><button type="button" class="btn ghost" id="ai-show">Показать</button></div>
         <div class="btns"><button type="button" class="btn" id="ai-save">Сохранить</button><button type="button" class="btn ghost" id="ai-forget">Удалить ключ</button></div>
         <p class="note" id="ai-keymsg" role="status" style="font-weight:600;color:var(--accent)"></p>
-        <p class="lead">Не вставляется? Вставьте ключ в поле «Вопрос» ниже и нажмите «Отправить» — приложение поймёт, что это ключ, и сохранит его.</p>
+        <p class="lead">Не вставляется? Выделите ключ в письме или сообщении, нажмите «Поделиться» и выберите «Энергетик PRO» — ключ сохранится сам. Или вставьте ключ в поле «Вопрос» ниже и нажмите «Отправить».</p>
         <p class="lead">Ключ берётся на console.anthropic.com (раздел API Keys), запросы оплачиваются там же. Ключ хранится только на этом устройстве и отправляется только на api.anthropic.com.</p>
       </details>
       <div class="chips" id="ai-chips">
@@ -1562,6 +1562,18 @@ footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68
     const on = $('ai-key').classList.toggle('secret');
     $('ai-show').textContent = on ? 'Показать' : 'Скрыть';
   });
+  // Текст, присланный через «Поделиться» (вызывает Android-оболочка)
+  window.receiveSharedText = (t) => {
+    const m = String(t).match(/sk-ant-[A-Za-z0-9_\-]+/);
+    if (location.hash !== '#ai') location.hash = 'ai';
+    if (m) {
+      $('ai-key').value = m[0]; $('ai-save').click();
+      $('ai-msg').textContent = 'Ключ получен через «Поделиться» и сохранён. Теперь задайте вопрос.';
+    } else {
+      $('ai-q').value = String(t).trim();
+      $('ai-msg').textContent = 'Текст вставлен в поле вопроса. Допишите вопрос и нажмите «Отправить».';
+    }
+  };
   $('ai-send').addEventListener('click', () => aiSend());
   $('ai-q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) aiSend(); });
   $('ai-new').addEventListener('click', () => { if (aiBusy) return; aiChat = []; lsSet(LS_AI_CHAT, aiChat); aiRender(); });

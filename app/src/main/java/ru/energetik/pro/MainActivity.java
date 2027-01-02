@@ -3,6 +3,7 @@ package ru.energetik.pro;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.print.PrintAttributes;
@@ -11,10 +12,13 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private WebView web;
     private ClipboardManager clip;
+    private String pendingShare;
+    private boolean pageReady;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -26,11 +30,41 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setTextZoom(100);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                pageReady = true;
+                deliverShare();
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "Android");
         setContentView(web);
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl("file:///android_asset/index.html");
+        takeShare(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        takeShare(intent);
+    }
+
+    /** Текст, которым поделились из другого приложения (почта, WhatsApp, браузер). */
+    private void takeShare(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return;
+        CharSequence t = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        if (t == null || t.length() == 0) return;
+        pendingShare = t.toString();
+        intent.setAction(Intent.ACTION_MAIN); // чтобы при повороте экрана не обработать повторно
+        deliverShare();
+    }
+
+    private void deliverShare() {
+        if (!pageReady || pendingShare == null) return;
+        String js = "window.receiveSharedText && window.receiveSharedText(" + JSONObject.quote(pendingShare) + ")";
+        pendingShare = null;
+        web.evaluateJavascript(js, null);
     }
 
     /** Мост для страницы: печать и сохранение в PDF через системный диалог Android. */
