@@ -1520,14 +1520,19 @@ footer { margin-top: 24px; color: var(--muted); font-size: 0.8rem; max-width: 68
       lsSet(LS_AI_CHAT, aiChat); aiRender();
     } catch (e) {
       aiChat.pop(); // неотвеченный вопрос убираем из истории, чтобы диалог оставался целым
-      aiRender(); aiError(e instanceof TypeError ? 'Нет связи с сервером ИИ. Проверьте интернет.' : e.message);
+      aiRender(); aiError(e instanceof TypeError
+        ? 'Запрос не дошёл до сервера ИИ (api.anthropic.com). Проверьте интернет. Если интернет есть, сеть предприятия или антивирус может блокировать этот адрес. Техническая причина: ' + e.message
+        : e.message);
       $('ai-q').value = q; $('ai-msg').textContent = 'Вопрос вернул в поле ввода, можно отправить снова.';
     } finally { aiBusy = false; $('ai-send').disabled = false; }
   }
   $('ai-key').value = aiCfg.key; $('ai-model').value = aiCfg.model;
   $('ai-set').open = !aiCfg.key;
   $('ai-save').addEventListener('click', () => {
-    aiCfg = { key: $('ai-key').value.trim(), model: $('ai-model').value }; lsSet(LS_AI, aiCfg);
+    const key = $('ai-key').value.replace(/\s+/g, '');
+    if (key && !/^[\x21-\x7e]+$/.test(key)) { $('ai-msg').textContent = 'В ключе есть русские буквы или другие лишние символы. Скопируйте ключ из Console заново.'; return; }
+    if (key && !key.startsWith('sk-ant-')) { $('ai-msg').textContent = 'Ключ должен начинаться с sk-ant-. Проверьте, что скопировали его целиком.'; return; }
+    aiCfg = { key, model: $('ai-model').value }; lsSet(LS_AI, aiCfg); $('ai-key').value = key;
     $('ai-msg').textContent = aiCfg.key ? 'Сохранено.' : 'Ключ не указан.'; if (aiCfg.key) $('ai-set').open = false; aiRender();
   });
   $('ai-forget').addEventListener('click', () => { aiCfg.key = ''; $('ai-key').value = ''; lsSet(LS_AI, aiCfg); $('ai-msg').textContent = 'Ключ удалён с устройства.'; aiRender(); });
